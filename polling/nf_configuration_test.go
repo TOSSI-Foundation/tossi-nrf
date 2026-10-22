@@ -18,7 +18,7 @@ import (
 	"testing"
 
 	"github.com/omec-project/nrf/factory"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func TestFetchPlmnConfig(t *testing.T) {
