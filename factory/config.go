@@ -15,7 +15,7 @@ import (
 	"strconv"
 
 	"github.com/omec-project/nrf/logger"
-	utilLogger "github.com/omec-project/util/logger"
+	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
 )
 
 const (

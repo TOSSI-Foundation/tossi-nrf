@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/omec-project/nrf/dbadapter"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

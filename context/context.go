@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/omec-project/nrf/factory"
 	"github.com/omec-project/nrf/logger"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 var NrfNfProfile models.NFProfile
