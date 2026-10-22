@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: NRF initial local configuration
 configuration:
-  MongoDBName: aether # database name in MongoDB
+  MongoDBName: tossi # database name in MongoDB
   MongoDBUrl: mongodb://127.0.0.1:27017 # a valid URL of the mongodb
   sbi: # Service-based interface information
     scheme: http # the protocol for sbi (http or https)
