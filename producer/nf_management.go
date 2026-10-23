@@ -16,6 +16,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 	jsonpatch "github.com/evanphx/json-patch/v5"
 	"github.com/go-viper/mapstructure/v2"
 	nrfContext "github.com/omec-project/nrf/context"
@@ -24,9 +27,6 @@ import (
 	"github.com/omec-project/nrf/logger"
 	stats "github.com/omec-project/nrf/metrics"
 	"github.com/omec-project/nrf/util"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

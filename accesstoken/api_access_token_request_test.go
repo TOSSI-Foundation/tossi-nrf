@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_AccessToken"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/omec-project/nrf/accesstoken"
 	"github.com/omec-project/nrf/factory"
 	"github.com/omec-project/nrf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_AccessToken"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func TestAccessTokenRequest(t *testing.T) {

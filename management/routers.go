@@ -23,11 +23,11 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/nrf/logger"
 	nrfUtil "github.com/omec-project/nrf/util"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
 )
 
 // Route is the information for every URI.
