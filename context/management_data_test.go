@@ -217,3 +217,27 @@ func TestCollectServiceNames(t *testing.T) {
 		t.Fatalf("expected service name from nfServiceList to be collected, got %+v", names)
 	}
 }
+
+// TestNnrfNFManagementDataModelKeepsNfInstanceName verifies that nfInstanceName
+// (TS 29.510) is stored. AMF uses it to tell which pod owns a registration.
+func TestNnrfNFManagementDataModelKeepsNfInstanceName(t *testing.T) {
+	originalNrfConfig := factory.NrfConfig
+	t.Cleanup(func() { factory.NrfConfig = originalNrfConfig })
+	factory.NrfConfig = factory.Config{Configuration: &factory.Configuration{}}
+
+	nfprofile := models.NFProfile{
+		NfInstanceId: testNfInstanceId,
+		NfType:       models.NFTYPE_AMF,
+		NfStatus:     models.NFSTATUS_REGISTERED,
+		PlmnList:     []models.PlmnId{{Mcc: "001", Mnc: "01"}},
+	}
+	nfprofile.SetNfInstanceName("amf-7ff5bdfcdc-xkzhf")
+
+	var nf models.NFProfile
+	if err := NnrfNFManagementDataModel(&nf, nfprofile); err != nil {
+		t.Fatalf("NnrfNFManagementDataModel returned error: %v", err)
+	}
+	if got := nf.GetNfInstanceName(); got != "amf-7ff5bdfcdc-xkzhf" {
+		t.Fatalf("nfInstanceName = %q, want amf-7ff5bdfcdc-xkzhf", got)
+	}
+}
