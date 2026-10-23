@@ -21,14 +21,14 @@ package management
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-	"github.com/omec-project/nrf/logger"
-	"github.com/omec-project/nrf/producer"
-	nrfUtil "github.com/omec-project/nrf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
 	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/gin-gonic/gin"
+	"github.com/omec-project/nrf/logger"
+	"github.com/omec-project/nrf/producer"
+	nrfUtil "github.com/omec-project/nrf/util"
 )
 
 // Delete /nf-instances/:nfInstanceID
