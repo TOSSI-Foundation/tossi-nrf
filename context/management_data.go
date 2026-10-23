@@ -49,6 +49,10 @@ func NnrfNFManagementDataModel(nf *models.NFProfile, nfprofile models.NFProfile)
 	}
 	nf.SetNfStatus(nfprofile.GetNfStatus())
 
+	if name, ok := nfprofile.GetNfInstanceNameOk(); ok {
+		nf.SetNfInstanceName(*name)
+	}
+
 	if err := ValidateAllowedNfDomains(nfprofile); err != nil {
 		return err
 	}
