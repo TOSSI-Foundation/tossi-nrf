@@ -6,8 +6,8 @@ package producer
 import (
 	"time"
 
-	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	jwt "github.com/golang-jwt/jwt/v5"
 )
 
 type accessTokenJWTClaims struct {

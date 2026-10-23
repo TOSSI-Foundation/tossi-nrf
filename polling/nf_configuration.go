@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omec-project/nrf/factory"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/nrf/factory"
 )
 
 const (

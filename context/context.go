@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
 	"github.com/omec-project/nrf/factory"
 	"github.com/omec-project/nrf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 var NrfNfProfile models.NFProfile
