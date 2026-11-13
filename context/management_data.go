@@ -393,6 +393,7 @@ func nnrfNFManagementOption(nf *models.NFProfile, nfprofile models.NFProfile) {
 	copyPcfInfo(nf, nfprofile)
 	copyBsfInfo(nf, nfprofile)
 	copyChfInfo(nf, nfprofile)
+	copySenfInfo(nf, nfprofile)
 
 	copyNrfInfo(nf, nfprofile)
 	copyLmfInfo(nf, nfprofile)
@@ -694,6 +695,14 @@ func copyBsfInfo(nf *models.NFProfile, nfprofile models.NFProfile) {
 			a.SetIpv6PrefixRanges(b)
 		}
 		nf.SetBsfInfo(*a)
+	}
+}
+
+// copySenfInfo keeps senfInfo (TS 29.510 V20.1.0 clause 6.1.6.2.143): the
+// SenF Service Area the NEF and AFs select a SenF by (TS 23.137 5.2.1).
+func copySenfInfo(nf *models.NFProfile, nfprofile models.NFProfile) {
+	if senfInfo, ok := nfprofile.GetSenfInfoOk(); ok {
+		nf.SetSenfInfo(*senfInfo)
 	}
 }
 
