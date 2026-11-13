@@ -4,10 +4,13 @@
 package context
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/omec-project/nrf/factory"
+	"github.com/omec-project/nrf/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -49,5 +52,58 @@ func TestNnrfNFManagementDataModelKeepsSenfInfo(t *testing.T) {
 	c := stored.SenfInfo.ServiceArea[0].PointUncertaintyCircle
 	if c == nil || c.Uncertainty == nil || *c.Uncertainty != radius || c.Point == nil || c.Point.Lat != 48.1 {
 		t.Fatalf("service area %+v", stored.SenfInfo.ServiceArea[0])
+	}
+}
+
+// TestSenfInfoReachesDiscovery follows a SenF profile from NFRegister to an
+// NFDiscover answer: the BSON document NFRegisterProcedure stores, read back
+// the way discovery decodes it.
+func TestSenfInfoReachesDiscovery(t *testing.T) {
+	originalNrfConfig := factory.NrfConfig
+	t.Cleanup(func() { factory.NrfConfig = originalNrfConfig })
+	factory.NrfConfig = factory.Config{Configuration: &factory.Configuration{}}
+
+	var nfprofile models.NFProfile
+	body := `{"nfInstanceId":"` + testNfInstanceId + `","nfType":"SENF","nfStatus":"REGISTERED",
+		"plmnList":[{"mcc":"001","mnc":"01"}],
+		"senfInfo":{"serviceArea":[{"shape":"POINT_UNCERTAINTY_CIRCLE","point":{"lat":48.1,"lon":11.6},"uncertainty":1500}]}}`
+	err := json.Unmarshal([]byte(body), &nfprofile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nf models.NFProfile
+	if err = NnrfNFManagementDataModel(&nf, nfprofile); err != nil {
+		t.Fatal(err)
+	}
+	raw, err2 := bson.Marshal(nf)
+	if err2 != nil {
+		t.Fatal(err2)
+	}
+	stored := bson.M{}
+	if err = bson.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	found, err := util.Decode([]map[string]any{stored}, time.RFC3339)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0].SenfInfo == nil || len(found[0].SenfInfo.ServiceArea) != 1 {
+		t.Fatalf("discovered %+v", found)
+	}
+	out, err := json.Marshal(found[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answer struct {
+		SenfInfo struct {
+			ServiceArea []map[string]any `json:"serviceArea"`
+		} `json:"senfInfo"`
+	}
+	if err = json.Unmarshal(out, &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.SenfInfo.ServiceArea) != 1 || answer.SenfInfo.ServiceArea[0]["shape"] != "POINT_UNCERTAINTY_CIRCLE" ||
+		answer.SenfInfo.ServiceArea[0]["uncertainty"] != 1500.0 {
+		t.Fatalf("discovery answer %s", out)
 	}
 }
