@@ -205,6 +205,7 @@ func ConvertNFProfileDiscoveryToNFProfile(discovery models.NFProfileDiscovery) m
 		NfServiceList:                    discovery.NfServiceList,
 		DefaultNotificationSubscriptions: discovery.DefaultNotificationSubscriptions,
 		LmfInfo:                          discovery.LmfInfo,
+		SenfInfo:                         discovery.SenfInfo,
 		GmlcInfo:                         discovery.GmlcInfo,
 		NfSetIdList:                      discovery.NfSetIdList,
 		ServingScope:                     discovery.ServingScope,
