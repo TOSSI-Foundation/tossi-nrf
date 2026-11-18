@@ -33,7 +33,7 @@ import (
 // Delete /nf-instances/:nfInstanceID
 // Deregisters a given NF Instance
 func HTTPDeregisterNFInstance(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "DELETE /nf-instances/:nfInstanceID")
+	logger.ManagementLog.Debugw("Request received", "route", "DELETE /nf-instances/:nfInstanceID")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Params["nfInstanceID"] = c.Params.ByName("nfInstanceID")
 
@@ -52,7 +52,7 @@ func HTTPDeregisterNFInstance(c *gin.Context) {
 // Get /nf-instances/:nfInstanceID
 // Read the profile of a given NF Instance
 func HTTPGetNFInstance(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "GET /nf-instances/:nfInstanceID")
+	logger.ManagementLog.Debugw("Request received", "route", "GET /nf-instances/:nfInstanceID")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Params["nfInstanceID"] = c.Params.ByName("nfInstanceID")
 
@@ -71,7 +71,7 @@ func HTTPGetNFInstance(c *gin.Context) {
 // Put /nf-instances/:nfInstanceID
 // Register a new NF Instance
 func HTTPRegisterNFInstance(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "PUT /nf-instances/:nfInstanceID")
+	logger.ManagementLog.Debugw("Request received", "route", "PUT /nf-instances/:nfInstanceID")
 
 	if !requireContentType(c, contentTypeJSON) {
 		return
@@ -121,7 +121,7 @@ func HTTPRegisterNFInstance(c *gin.Context) {
 // Patch /nf-instances/:nfInstanceID
 // Update NF Instance profile
 func HTTPUpdateNFInstance(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "PATCH /nf-instances/:nfInstanceID")
+	logger.ManagementLog.Debugw("Request received", "route", "PATCH /nf-instances/:nfInstanceID")
 
 	if !requireContentType(c, contentTypeJSONPatch) {
 		return

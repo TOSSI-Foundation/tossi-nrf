@@ -32,7 +32,7 @@ import (
 // Get /nf-instances
 // Retrieves a collection of NF Instances
 func HTTPGetNFInstances(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "GET /nf-instances")
+	logger.ManagementLog.Debugw("Request received", "route", "GET /nf-instances")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Query = c.Request.URL.Query()
 

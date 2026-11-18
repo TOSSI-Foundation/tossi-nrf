@@ -68,7 +68,7 @@ func HandleGetNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Respo
 
 func HandleNFRegisterRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	nfProfile := request.Body.(models.NFProfile)
-	logger.ManagementLog.Infow("NF registration request received", "nf", nfProfile.GetNfType(),
+	logger.ManagementLog.Debugw("NF registration request received", "nf", nfProfile.GetNfType(),
 		"nf_instance", nfProfile.GetNfInstanceId(), "addr", fmt.Sprint(nfProfile.GetIpv4Addresses()))
 
 	outcome, header, response, problemDetails := NFRegisterProcedure(nfProfile)
@@ -97,7 +97,7 @@ func HandleNFRegisterRequest(request *httpwrapper.Request) *httpwrapper.Response
 
 func HandleUpdateNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	nfInstanceID := request.Params["nfInstanceID"]
-	logger.ManagementLog.Infow("NF update request received (heartbeat or profile change)", "nf_instance", nfInstanceID)
+	logger.ManagementLog.Debugw("NF update request received (heartbeat or profile change)", "nf_instance", nfInstanceID)
 	if nfInstanceID == "" {
 		logger.ManagementLog.Errorw("NfInstanceID is missing")
 		problemDetails := utils.ProblemDetailsMalformedRequestSyntax("Missing nfInstanceID")
@@ -150,7 +150,7 @@ func HandleUpdateNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Re
 }
 
 func HandleGetNFInstancesRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infow("NF list requested")
+	logger.ManagementLog.Debugw("NF list requested")
 	nfType := request.Query.Get("nf-type")
 
 	// "limit" is an optional query parameter with a minimum of 1. Omitting it
@@ -241,7 +241,7 @@ func HandleUpdateSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.
 }
 
 func HandleCreateSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infow("NF status subscription requested")
+	logger.ManagementLog.Debugw("NF status subscription requested")
 	subscription := request.Body.(models.SubscriptionData)
 
 	response, problemDetails := CreateSubscriptionProcedure(subscription)
@@ -334,7 +334,7 @@ func GetNFInstancesProcedure(nfType string, limit int) (response *nrfContext.Uri
 		logger.ManagementLog.Warnw("Error fetching urilist in GetNFInstancesProcedure", "error", err)
 		return nil, utils.ProblemDetailsSystemFailure(err.Error())
 	}
-	logger.ManagementLog.Infow("NF URI list", "uris", fmt.Sprint(UL))
+	logger.ManagementLog.Debugw("NF URI list", "uris", fmt.Sprint(UL))
 	originalUL := &nrfContext.UriList{}
 	err = mapstructure.Decode(UL, originalUL)
 	if err != nil {
@@ -644,7 +644,7 @@ func updateNFInstanceProcedure(nfInstanceID string, patchJSON []byte) (*models.N
 
 	profileCache.evict(nfInstanceID)
 
-	logger.ManagementLog.Infow("NF profile updated", "nf", updatedProfile.NfType, "nf_instance", nfInstanceID,
+	logger.ManagementLog.Debugw("NF profile updated", "nf", updatedProfile.NfType, "nf_instance", nfInstanceID,
 		"status", updatedProfile.NfStatus)
 	return &updatedProfile, nil
 }
