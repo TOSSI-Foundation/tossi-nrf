@@ -821,9 +821,9 @@ func SetLocationHeader(nfprofile models.NFProfile) string {
 		logger.ManagementLog.Errorw("Set location header failed", "error", err)
 	}
 	if ok {
-		logger.ManagementLog.Infow("NF URI list updated")
+		logger.ManagementLog.Debugw("NF URI list updated")
 	} else {
-		logger.ManagementLog.Infow("NF URI list created")
+		logger.ManagementLog.Debugw("NF URI list created")
 	}
 
 	return locationHeader[0]

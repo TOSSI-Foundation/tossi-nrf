@@ -35,7 +35,7 @@ import (
 // Post /oauth2/token
 // Access Token Request
 func HTTPAccessTokenRequest(c *gin.Context) {
-	logger.AccessTokenLog.Infow("Request received", "route", "POST /oauth2/token")
+	logger.AccessTokenLog.Debugw("Request received", "route", "POST /oauth2/token")
 	var accessTokenReq models.AccessTokenReq
 
 	// ShouldBind, not Bind: Bind aborts with its own 400 and writes the status

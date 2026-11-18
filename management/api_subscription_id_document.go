@@ -31,7 +31,7 @@ import (
 // Delete /subscriptions/:subscriptionID
 // Deletes a subscription
 func HTTPRemoveSubscription(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "DELETE /subscriptions/:subscriptionID")
+	logger.ManagementLog.Debugw("Request received", "route", "DELETE /subscriptions/:subscriptionID")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Params["subscriptionID"] = c.Params.ByName("subscriptionID")
 
@@ -50,7 +50,7 @@ func HTTPRemoveSubscription(c *gin.Context) {
 // Patch /subscriptions/:subscriptionID
 // Updates a subscription
 func HTTPUpdateSubscription(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "PATCH /subscriptions/:subscriptionID")
+	logger.ManagementLog.Debugw("Request received", "route", "PATCH /subscriptions/:subscriptionID")
 
 	if !requireContentType(c, contentTypeJSONPatch) {
 		return

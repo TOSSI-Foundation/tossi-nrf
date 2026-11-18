@@ -33,7 +33,7 @@ import (
 // Post /subscriptions
 // Create a new subscription
 func HTTPCreateSubscription(c *gin.Context) {
-	logger.ManagementLog.Infow("Request received", "route", "POST /subscriptions")
+	logger.ManagementLog.Debugw("Request received", "route", "POST /subscriptions")
 
 	if !requireContentType(c, contentTypeJSON) {
 		return

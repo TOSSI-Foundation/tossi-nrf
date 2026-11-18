@@ -398,7 +398,7 @@ func buildSnssaisElemMatchFilters(raw string) []bson.M {
 
 func HandleNFDiscoveryRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	// Get all query parameters
-	logger.DiscoveryLog.Infow("NF discovery request received", "target", request.Query.Get("target-nf-type"),
+	logger.DiscoveryLog.Debugw("NF discovery request received", "target", request.Query.Get("target-nf-type"),
 		"requester", request.Query.Get("requester-nf-type"))
 
 	response, problemDetails := NFDiscoveryProcedure(request.Query)
