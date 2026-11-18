@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/omec-project/nrf/dbadapter"
 	"github.com/omec-project/nrf/logger"
@@ -23,13 +23,13 @@ import (
 
 func HandleAccessTokenRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	// Param of AccessTokenRsp
-	logger.AccessTokenLog.Infoln("Handle AccessTokenRequest")
+	logger.AccessTokenLog.Infow("Access token requested")
 
 	accessTokenReq := request.Body.(models.AccessTokenReq)
 
 	response, errResponse, err := accessTokenProcedure(accessTokenReq)
 	if err != nil {
-		logger.AccessTokenLog.Errorln("AccessTokenProcedure failed:", err)
+		logger.AccessTokenLog.Errorw("AccessTokenProcedure failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 	}
@@ -41,7 +41,7 @@ func HandleAccessTokenRequest(request *httpwrapper.Request) *httpwrapper.Respons
 		return httpwrapper.NewResponse(http.StatusBadRequest, nil, errResponse)
 	}
 	problemDetails := utils.ProblemDetailsSystemFailure("access token request produced no result")
-	logger.AccessTokenLog.Errorln("access token request failed: procedure returned neither a token nor an error")
+	logger.AccessTokenLog.Errorw("Access token request failed: procedure returned neither a token nor an error")
 	return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 }
 
@@ -56,7 +56,7 @@ func HandleAccessTokenRequest(request *httpwrapper.Request) *httpwrapper.Respons
 func AccessTokenProcedure(request models.AccessTokenReq) (response *models.AccessTokenRsp, errResponse *models.AccessTokenErr) {
 	response, errResponse, err := accessTokenProcedure(request)
 	if err != nil {
-		logger.AccessTokenLog.Errorln("AccessTokenProcedure failed:", err)
+		logger.AccessTokenLog.Errorw("AccessTokenProcedure failed", "error", err)
 	}
 	return response, errResponse
 }
@@ -64,7 +64,7 @@ func AccessTokenProcedure(request models.AccessTokenReq) (response *models.Acces
 func accessTokenProcedure(request models.AccessTokenReq) (response *models.AccessTokenRsp,
 	errResponse *models.AccessTokenErr, err error,
 ) {
-	logger.AccessTokenLog.Infoln("In AccessTokenProcedure")
+	logger.AccessTokenLog.Infow("Issuing an access token")
 
 	errResponse, err = validateRequesterFqdn(request)
 	if err != nil {
@@ -96,7 +96,7 @@ func accessTokenProcedure(request models.AccessTokenReq) (response *models.Acces
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, accessTokenJWTClaims{AccessTokenClaims: accessTokenClaims})
 	accessToken, signErr := token.SignedString(mySigningKey)
 	if signErr != nil {
-		logger.AccessTokenLog.Warnln("Signed string error: ", signErr)
+		logger.AccessTokenLog.Warnw("Signed string error", "error", signErr)
 		errResponse = &models.AccessTokenErr{
 			Error: "invalid_request",
 		}
@@ -141,12 +141,12 @@ func validateRequesterFqdn(request models.AccessTokenReq) (*models.AccessTokenEr
 	}
 
 	if dbadapter.DBClient == nil {
-		logger.AccessTokenLog.Errorln("requesterFqdn validation unavailable: DB client not initialized")
+		logger.AccessTokenLog.Errorw("RequesterFqdn validation unavailable: DB client not initialized")
 		return nil, errRequesterFqdnValidationUnavailable
 	}
 	raw, err := dbadapter.DBClient.RestfulAPIGetOne(collNfProfile, bson.M{fieldNfInstanceId: *targetNfInstanceId})
 	if err != nil {
-		logger.AccessTokenLog.Errorf("target NF profile lookup failed for requesterFqdn validation: %v", err)
+		logger.AccessTokenLog.Errorw("Target NF profile lookup failed for requesterFqdn validation", "error", err)
 		return nil, errRequesterFqdnValidationUnavailable
 	}
 	if raw == nil {
@@ -155,7 +155,7 @@ func validateRequesterFqdn(request models.AccessTokenReq) (*models.AccessTokenEr
 
 	decoded, err := util.Decode([]map[string]any{raw}, time.RFC3339)
 	if err != nil || len(decoded) == 0 {
-		logger.AccessTokenLog.Errorf("target NF profile decode failed for requesterFqdn validation: %v", err)
+		logger.AccessTokenLog.Errorw("Target NF profile decode failed for requesterFqdn validation", "error", err)
 		return nil, errRequesterFqdnValidationUnavailable
 	}
 
@@ -163,7 +163,8 @@ func validateRequesterFqdn(request models.AccessTokenReq) (*models.AccessTokenEr
 		return nil, nil
 	}
 
-	logger.AccessTokenLog.Warnf("requesterFqdn %q is not allowed to access target NF instance %q", *requesterFqdn, *targetNfInstanceId)
+	logger.AccessTokenLog.Warnw("Access token refused: the requester may not reach the target NF", "requester_fqdn", *requesterFqdn,
+		"target_nf_instance", *targetNfInstanceId)
 	errResponse := models.NewAccessTokenErr("invalid_request")
 	errResponse.SetErrorDescription("requesterFqdn is not allowed to access the target NF Service Producer")
 	return errResponse, nil

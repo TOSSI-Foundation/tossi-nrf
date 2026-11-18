@@ -8,7 +8,7 @@
 
 package context
 
-import "github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+import "github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 
 type Links struct {
 	Item []models.Link `json:"item" bson:"item"`

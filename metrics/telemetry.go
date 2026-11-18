@@ -60,7 +60,7 @@ func init() {
 	nrfStats = initNrfStats()
 
 	if err := nrfStats.register(); err != nil {
-		logger.InitLog.Errorln("NRF Stats register failed")
+		logger.InitLog.Errorw("NRF Stats register failed")
 	}
 }
 
@@ -68,7 +68,7 @@ func init() {
 func InitMetrics() {
 	http.Handle("/metrics", promhttp.Handler())
 	if err := http.ListenAndServe(":8080", nil); err != nil {
-		logger.InitLog.Errorf("Could not open metrics port: %v", err)
+		logger.InitLog.Errorw("Could not open metrics port", "error", err)
 	}
 }
 

@@ -11,14 +11,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"net/http"
 	"strconv"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	jsonpatch "github.com/evanphx/json-patch/v5"
 	"github.com/go-viper/mapstructure/v2"
 	nrfContext "github.com/omec-project/nrf/context"
@@ -35,24 +36,24 @@ const nfStatusNotifyTimeout = 10 * time.Second
 var nfStatusNotifyHTTPClient = &http.Client{Timeout: nfStatusNotifyTimeout}
 
 func HandleNFDeregisterRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle NFDeregisterRequest")
+	logger.ManagementLog.Infow("NF deregistration request received")
 	nfInstanceId := request.Params["nfInstanceID"]
 
 	nfType, problemDetails := NFDeregisterProcedure(nfInstanceId)
 
 	if problemDetails != nil {
-		logger.ManagementLog.Debugln("deregister failure")
+		logger.ManagementLog.Debugw("Deregister failure")
 		stats.IncrementNrfRegistrationsStats("deregister", nfType, "FAILURE")
 		return httpwrapper.NewResponse(int(problemDetails.GetStatus()), nil, problemDetails)
 	} else {
-		logger.ManagementLog.Debugln("deregister Success")
+		logger.ManagementLog.Debugw("Deregister Success")
 		stats.IncrementNrfRegistrationsStats("deregister", nfType, "SUCCESS")
 		return httpwrapper.NewResponse(http.StatusNoContent, nil, nil)
 	}
 }
 
 func HandleGetNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle GetNFInstanceRequest")
+	logger.ManagementLog.Infow("NF profile requested")
 	nfInstanceId := request.Params["nfInstanceID"]
 
 	response := GetNFInstanceProcedure(nfInstanceId)
@@ -66,13 +67,14 @@ func HandleGetNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Respo
 }
 
 func HandleNFRegisterRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle NFRegisterRequest")
 	nfProfile := request.Body.(models.NFProfile)
+	logger.ManagementLog.Infow("NF registration request received", "nf", nfProfile.GetNfType(),
+		"nf_instance", nfProfile.GetNfInstanceId(), "addr", fmt.Sprint(nfProfile.GetIpv4Addresses()))
 
 	outcome, header, response, problemDetails := NFRegisterProcedure(nfProfile)
 
 	if response != nil {
-		logger.ManagementLog.Debugln("register success")
+		logger.ManagementLog.Debugw("Register success")
 		stats.IncrementNrfRegistrationsStats("register", string(nfProfile.NfType), "SUCCESS")
 		// 201 only when the profile did not exist before; a complete
 		// replacement of an existing one is 200 (TS 29.510 clauses 5.2.2.2.2
@@ -83,35 +85,35 @@ func HandleNFRegisterRequest(request *httpwrapper.Request) *httpwrapper.Response
 		}
 		return httpwrapper.NewResponse(status, header, response)
 	} else if problemDetails != nil {
-		logger.ManagementLog.Debugln("register failed")
+		logger.ManagementLog.Debugw("Register failed")
 		stats.IncrementNrfRegistrationsStats("register", string(nfProfile.NfType), "FAILURE")
 		return httpwrapper.NewResponse(int(problemDetails.GetStatus()), nil, problemDetails)
 	}
 	problemDetails = utils.ProblemDetailsSystemFailure("registration produced no result")
-	logger.ManagementLog.Errorln("register failed: procedure returned neither a profile nor a problem")
+	logger.ManagementLog.Errorw("Register failed: procedure returned neither a profile nor a problem")
 	stats.IncrementNrfRegistrationsStats("register", string(nfProfile.NfType), "FAILURE")
 	return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 }
 
 func HandleUpdateNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle UpdateNFInstanceRequest")
 	nfInstanceID := request.Params["nfInstanceID"]
+	logger.ManagementLog.Infow("NF update request received (heartbeat or profile change)", "nf_instance", nfInstanceID)
 	if nfInstanceID == "" {
-		logger.ManagementLog.Errorln("nfInstanceID is missing")
+		logger.ManagementLog.Errorw("NfInstanceID is missing")
 		problemDetails := utils.ProblemDetailsMalformedRequestSyntax("Missing nfInstanceID")
 		return httpwrapper.NewResponse(http.StatusBadRequest, nil, problemDetails)
 	}
 
 	patchJSON, ok := request.Body.([]byte)
 	if !ok {
-		logger.ManagementLog.Errorln("invalid body format")
+		logger.ManagementLog.Errorw("Invalid body format")
 		problemDetails := utils.ProblemDetailsMalformedRequestSyntax("Invalid body format")
 		return httpwrapper.NewResponse(http.StatusBadRequest, nil, problemDetails)
 	}
 
 	response, err := updateNFInstanceProcedure(nfInstanceID, patchJSON)
 	if err != nil {
-		logger.ManagementLog.Errorln("updateNFInstanceProcedure failed:", err)
+		logger.ManagementLog.Errorw("UpdateNFInstanceProcedure failed", "error", err)
 		if errors.Is(err, errInvalidPatchedNfProfile) {
 			problemDetails := utils.ProblemDetailsWithCause("NF profile validation failed", http.StatusBadRequest, err.Error(), utils.CauseInvalidRequest)
 			return httpwrapper.NewResponse(http.StatusBadRequest, nil, problemDetails)
@@ -132,14 +134,14 @@ func HandleUpdateNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Re
 	}
 
 	if response == nil {
-		logger.ManagementLog.Errorln("received nil response after update procedure")
+		logger.ManagementLog.Errorw("Received nil response after update procedure")
 		problemDetails := utils.ProblemDetailsSystemFailure("Update procedure returned nil response")
 		return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 	}
 
 	nfType := string(response.GetNfType())
 	if nfType == "" {
-		logger.ManagementLog.Warnln("response missing NF type")
+		logger.ManagementLog.Warnw("Response missing NF type")
 		nfType = "unknown"
 	}
 
@@ -148,7 +150,7 @@ func HandleUpdateNFInstanceRequest(request *httpwrapper.Request) *httpwrapper.Re
 }
 
 func HandleGetNFInstancesRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("handle GetNFInstancesRequest")
+	logger.ManagementLog.Infow("NF list requested")
 	nfType := request.Query.Get("nf-type")
 
 	// "limit" is an optional query parameter with a minimum of 1. Omitting it
@@ -163,7 +165,7 @@ func HandleGetNFInstancesRequest(request *httpwrapper.Request) *httpwrapper.Resp
 		if err != nil || parsed < 1 {
 			// The detail names the parameter and the constraint. The parse error
 			// itself is an implementation detail and belongs in the log.
-			logger.ManagementLog.Errorf("invalid limit query parameter %q: %v", limitRaw, err)
+			logger.ManagementLog.Errorw("Invalid limit query parameter", "limit_raw", limitRaw, "error", err)
 			problemDetails := utils.ProblemDetailsWithCause(
 				"Invalid Parameter", http.StatusBadRequest,
 				"query parameter 'limit' must be an integer of at least 1", utils.CauseInvalidRequest)
@@ -174,19 +176,19 @@ func HandleGetNFInstancesRequest(request *httpwrapper.Request) *httpwrapper.Resp
 
 	response, problemDetails := GetNFInstancesProcedure(nfType, limit)
 	if response != nil {
-		logger.ManagementLog.Debugln("GetNFInstances success")
+		logger.ManagementLog.Debugw("GetNFInstances success")
 		return httpwrapper.NewResponse(http.StatusOK, nil, response)
 	} else if problemDetails != nil {
-		logger.ManagementLog.Debugln("GetNFInstances failed")
+		logger.ManagementLog.Debugw("GetNFInstances failed")
 		return httpwrapper.NewResponse(int(problemDetails.GetStatus()), nil, problemDetails)
 	}
 	problemDetails = utils.ProblemDetailsSystemFailure("NF instance retrieval produced no result")
-	logger.ManagementLog.Errorln("GetNFInstances failed: procedure returned neither a result nor a problem")
+	logger.ManagementLog.Errorw("GetNFInstances failed: procedure returned neither a result nor a problem")
 	return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 }
 
 func HandleRemoveSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle RemoveSubscription")
+	logger.ManagementLog.Infow("NF status subscription removal requested")
 	subscriptionID := request.Params["subscriptionID"]
 
 	nfType, found, err := GetNfTypeBySubscriptionID(subscriptionID)
@@ -196,7 +198,7 @@ func HandleRemoveSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.
 			utils.ProblemDetailsSystemFailure("failed to read subscription"))
 	}
 	if !found {
-		logger.ManagementLog.Warnf("removal of unknown subscription [%s]", subscriptionID)
+		logger.ManagementLog.Warnw("Removal of an unknown subscription", "subscription", subscriptionID)
 		stats.IncrementNrfSubscriptionsStats("unsubscribe", nfType, "FAILURE")
 		return httpwrapper.NewResponse(http.StatusNotFound, nil, utils.ProblemDetailsContextNotFound("Subscription not found"))
 	}
@@ -207,7 +209,7 @@ func HandleRemoveSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.
 }
 
 func HandleUpdateSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle UpdateSubscription")
+	logger.ManagementLog.Infow("NF status subscription update requested")
 	subscriptionID := request.Params["subscriptionID"]
 	patchJSON := request.Body.([]byte)
 
@@ -222,7 +224,7 @@ func HandleUpdateSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.
 			utils.ProblemDetailsSystemFailure("failed to read subscription"))
 	}
 	if !found {
-		logger.ManagementLog.Warnf("update of unknown subscription [%s]", subscriptionID)
+		logger.ManagementLog.Warnw("Update of an unknown subscription", "subscription", subscriptionID)
 		stats.IncrementNrfSubscriptionsStats("update", nfType, "FAILURE")
 		return httpwrapper.NewResponse(http.StatusNotFound, nil, utils.ProblemDetailsContextNotFound("Subscription not found"))
 	}
@@ -239,21 +241,21 @@ func HandleUpdateSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.
 }
 
 func HandleCreateSubscriptionRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ManagementLog.Infoln("Handle CreateSubscriptionRequest")
+	logger.ManagementLog.Infow("NF status subscription requested")
 	subscription := request.Body.(models.SubscriptionData)
 
 	response, problemDetails := CreateSubscriptionProcedure(subscription)
 	if response != nil {
-		logger.ManagementLog.Debugln("CreateSubscription success")
+		logger.ManagementLog.Debugw("CreateSubscription success")
 		stats.IncrementNrfSubscriptionsStats("subscribe", string(subscription.GetReqNfType()), "SUCCESS")
 		return httpwrapper.NewResponse(http.StatusCreated, nil, response)
 	} else if problemDetails != nil {
-		logger.ManagementLog.Debugln("CreateSubscription failed")
+		logger.ManagementLog.Debugw("CreateSubscription failed")
 		stats.IncrementNrfSubscriptionsStats("subscribe", string(subscription.GetReqNfType()), "FAILURE")
 		return httpwrapper.NewResponse(int(problemDetails.GetStatus()), nil, problemDetails)
 	}
 	problemDetails = utils.ProblemDetailsSystemFailure("subscription creation produced no result")
-	logger.ManagementLog.Errorln("CreateSubscription failed: procedure returned neither a result nor a problem")
+	logger.ManagementLog.Errorw("CreateSubscription failed: procedure returned neither a result nor a problem")
 	stats.IncrementNrfSubscriptionsStats("subscribe", string(subscription.GetReqNfType()), "FAILURE")
 	return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 }
@@ -265,19 +267,19 @@ func CreateSubscriptionProcedure(subscription models.SubscriptionData) (response
 
 	tmp, err := json.Marshal(subscription)
 	if err != nil {
-		logger.ManagementLog.Errorln("Marshal error in CreateSubscriptionProcedure: ", err)
+		logger.ManagementLog.Errorw("Marshal error in CreateSubscriptionProcedure", "error", err)
 	}
 	putData := bson.M{}
 	err = json.Unmarshal(tmp, &putData)
 	if err != nil {
-		logger.ManagementLog.Errorln("Unmarshal error in CreateSubscriptionProcedure: ", err)
+		logger.ManagementLog.Errorw("Unmarshal error in CreateSubscriptionProcedure", "error", err)
 	}
 
 	// TODO: need to store Condition !
 	ok, err := dbadapter.DBClient.RestfulAPIPost(collSubscriptions, bson.M{fieldSubscriptionId: subscription.GetSubscriptionId()},
 		putData)
 	if err != nil {
-		logger.ManagementLog.Errorln("Post error in CreateSubscriptionProcedure: ", err)
+		logger.ManagementLog.Errorw("Post error in CreateSubscriptionProcedure", "error", err)
 		return nil, utils.ProblemDetailsSystemFailure(err.Error())
 	}
 	if !ok { // subscription id not exist before
@@ -297,11 +299,11 @@ func UpdateSubscriptionProcedure(subscriptionID string, patchJSON []byte) (respo
 		var getErr error
 		response, getErr = dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 		if getErr != nil {
-			logger.ManagementLog.Warnln("Error fetching updated subscription: ", getErr)
+			logger.ManagementLog.Warnw("Error fetching updated subscription", "error", getErr)
 		}
 		return response
 	} else {
-		logger.ManagementLog.Warnln("Error UpdateSubscriptionProcedure: ", err)
+		logger.ManagementLog.Warnw("Error UpdateSubscriptionProcedure", "error", err)
 		return nil
 	}
 }
@@ -309,14 +311,14 @@ func UpdateSubscriptionProcedure(subscriptionID string, patchJSON []byte) (respo
 func RemoveSubscriptionProcedure(subscriptionID string) {
 	collName := collSubscriptions
 	filter := bson.M{fieldSubscriptionId: subscriptionID}
-	logger.ManagementLog.Infoln("removing SubscriptionId:", subscriptionID)
+	logger.ManagementLog.Infow("Removing a subscription", "subscription", subscriptionID)
 
 	err := dbadapter.DBClient.RestfulAPIDeleteMany(collName, filter)
 	if err != nil {
-		logger.ManagementLog.Errorf("failed to remove subscription with ID %s: %v", subscriptionID, err)
+		logger.ManagementLog.Errorw("Failed to remove subscription with ID", "subscription", subscriptionID, "error", err)
 		return
 	}
-	logger.ManagementLog.Infof("removed subscription with ID %s", subscriptionID)
+	logger.ManagementLog.Infow("Subscription removed", "subscription", subscriptionID)
 }
 
 func GetNFInstancesProcedure(nfType string, limit int) (response *nrfContext.UriList,
@@ -329,14 +331,14 @@ func GetNFInstancesProcedure(nfType string, limit int) (response *nrfContext.Uri
 
 	UL, err := dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 	if err != nil {
-		logger.ManagementLog.Warnln("Error fetching urilist in GetNFInstancesProcedure: ", err)
+		logger.ManagementLog.Warnw("Error fetching urilist in GetNFInstancesProcedure", "error", err)
 		return nil, utils.ProblemDetailsSystemFailure(err.Error())
 	}
-	logger.ManagementLog.Infoln("UL: ", UL)
+	logger.ManagementLog.Infow("NF URI list", "uris", fmt.Sprint(UL))
 	originalUL := &nrfContext.UriList{}
 	err = mapstructure.Decode(UL, originalUL)
 	if err != nil {
-		logger.ManagementLog.Errorln("Decode error in GetNFInstancesProcedure: ", err)
+		logger.ManagementLog.Errorw("Decode error in GetNFInstancesProcedure", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		return nil, problemDetail
 	}
@@ -351,13 +353,13 @@ func NFDeleteAll(nfType string) (problemDetails *models.ProblemDetails) {
 
 	err := dbadapter.DBClient.RestfulAPIDeleteMany(collName, filter)
 	if err != nil {
-		logger.ManagementLog.Errorf("failed to delete NF profiles of type %s: %v", nfType, err)
+		logger.ManagementLog.Errorw("Failed to delete NF profiles of type", "nf", nfType, "error", err)
 		problemDetails = utils.ProblemDetails("NF Profiles Deletion Failed", http.StatusInternalServerError, err.Error())
 		return problemDetails
 	}
 	profileCache.evictByNfType(nfType)
 
-	logger.ManagementLog.Infof("successfully deleted NF profiles of type %s", nfType)
+	logger.ManagementLog.Infow("NF profiles deleted", "nf", nfType)
 	return nil
 }
 
@@ -368,7 +370,7 @@ func NFDeregisterProcedure(nfInstanceID string) (nfType string, problemDetails *
 
 	nfProfilesRaw, err := dbadapter.DBClient.RestfulAPIGetMany(collName, filter)
 	if err != nil {
-		logger.ManagementLog.Warnln("error fetching NF profiles:", err)
+		logger.ManagementLog.Warnw("Error fetching NF profiles", "error", err)
 		problemDetails = utils.ProblemDetailsWithCause("Fetch error", http.StatusInternalServerError, err.Error(), utils.CauseFetchError)
 		return "", problemDetails
 	}
@@ -380,7 +382,7 @@ func NFDeregisterProcedure(nfInstanceID string) (nfType string, problemDetails *
 	// the subscription purge below, which is correct: an instance that was
 	// never registered has no subscriptions keyed on it.
 	if len(nfProfilesRaw) == 0 {
-		logger.ManagementLog.Warnf("deregistration of unregistered NF instance [%s]", nfInstanceID)
+		logger.ManagementLog.Warnw("Deregistration of an NF that is not registered", "nf_instance", nfInstanceID)
 		// nfType is the metric label the handler records this failure under,
 		// so it is returned even here: nfTypeUnknown for an instance that was
 		// never registered, rather than an empty label.
@@ -391,7 +393,7 @@ func NFDeregisterProcedure(nfInstanceID string) (nfType string, problemDetails *
 
 	deleteManyErr := dbadapter.DBClient.RestfulAPIDeleteMany(collName, filter)
 	if deleteManyErr != nil {
-		logger.ManagementLog.Warnln("error in deleting NF profiles:", deleteManyErr)
+		logger.ManagementLog.Warnw("Error in deleting NF profiles", "error", deleteManyErr)
 		problemDetails = utils.ProblemDetailsWithCause("NF delete error", http.StatusInternalServerError, deleteManyErr.Error(), utils.CauseNfDeleteError)
 		return "", problemDetails
 	}
@@ -400,7 +402,7 @@ func NFDeregisterProcedure(nfInstanceID string) (nfType string, problemDetails *
 	// nfProfile data for response
 	nfProfiles, err := util.Decode(nfProfilesRaw, time.RFC3339)
 	if err != nil {
-		logger.ManagementLog.Warnln("Time decode error: ", err)
+		logger.ManagementLog.Warnw("Time decode error", "error", err)
 		problemDetails = utils.ProblemDetailsWithCause("Notification error", http.StatusInternalServerError, err.Error(), utils.CauseNotificationError)
 		return "", problemDetails
 	}
@@ -414,10 +416,10 @@ func NFDeregisterProcedure(nfInstanceID string) (nfType string, problemDetails *
 		// set info for NotificationData
 		Notification_event := models.NOTIFICATIONEVENTTYPE_NF_DEREGISTERED
 		for _, uri := range uriList {
-			logger.ManagementLog.Infof("status Notification Uri: %v", uri)
+			logger.ManagementLog.Infow("Sending an NF status notification", "uri", uri)
 			problemDetails = SendNFStatusNotify(Notification_event, nfInstanceUri, uri)
 			if problemDetails != nil {
-				logger.ManagementLog.Infoln("error in status notify", problemDetails)
+				logger.ManagementLog.Infow("NF status notification failed", "problem", fmt.Sprint(problemDetails))
 			}
 		}
 	}
@@ -426,7 +428,7 @@ func NFDeregisterProcedure(nfInstanceID string) (nfType string, problemDetails *
 	filter = bson.M{"subscrCond.nfInstanceId": nfInstanceID}
 	deleteErr := dbadapter.DBClient.RestfulAPIDeleteMany(collSubscriptions, filter)
 	if deleteErr != nil {
-		logger.ManagementLog.Warnln("error in deleting subscriptions:", deleteErr)
+		logger.ManagementLog.Warnw("Error in deleting subscriptions", "error", deleteErr)
 		problemDetails = utils.ProblemDetailsWithCause("Subscription delete error", http.StatusInternalServerError, deleteErr.Error(), utils.CauseSubscriptionDeleteError)
 		return "", problemDetails
 	}
@@ -442,19 +444,19 @@ func sendNFDownNotification(nfProfile models.NFProfile, nfInstanceID string) {
 
 		req, err := http.NewRequestWithContext(notifyCtx, http.MethodPost, url, nil)
 		if err != nil {
-			logger.ManagementLog.Infoln("Error in creating request ", err)
+			logger.ManagementLog.Infow("NF status notification could not be built", "error", err)
 			return
 		}
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := nfStatusNotifyHTTPClient.Do(req)
 		if err != nil {
-			logger.ManagementLog.Infoln("Errored when sending request to the server", err)
+			logger.ManagementLog.Infow("NF status notification could not be sent", "error", err)
 			return
 		}
 		if resp != nil && resp.Body != nil {
 			defer func() {
 				if bodyCloseErr := resp.Body.Close(); bodyCloseErr != nil {
-					logger.ManagementLog.Errorf("NF down notification response body cannot close: %+v", bodyCloseErr)
+					logger.ManagementLog.Errorw("NF down notification response body cannot close", "error", bodyCloseErr)
 				}
 			}()
 		}
@@ -549,7 +551,7 @@ func nfProfileToBSONMap(nf models.NFProfile) (map[string]interface{}, error) {
 func updateNFInstanceProcedure(nfInstanceID string, patchJSON []byte) (*models.NFProfile, error) {
 	// Validation for NF Instance ID
 	if nfInstanceID == "" {
-		logger.ManagementLog.Errorln("nf Instance ID is required")
+		logger.ManagementLog.Errorw("Nf Instance ID is required")
 		return nil, fmt.Errorf("NF Instance ID is required")
 	}
 	collName := collNfProfile
@@ -567,7 +569,7 @@ func updateNFInstanceProcedure(nfInstanceID string, patchJSON []byte) (*models.N
 	// since it was snapshotted.
 	previousDoc, getPreviousErr := dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 	if getPreviousErr != nil {
-		logger.ManagementLog.Errorln("failed to get NF instance:", getPreviousErr)
+		logger.ManagementLog.Errorw("Failed to get NF instance", "error", getPreviousErr)
 		return nil, fmt.Errorf("failed to get NF instance: %v", getPreviousErr)
 	}
 	// An absent document is the client naming an instance that is not
@@ -575,19 +577,19 @@ func updateNFInstanceProcedure(nfInstanceID string, patchJSON []byte) (*models.N
 	// requires 404 for it. The datastore reports this as a nil document with no
 	// error, which is why it has to be separated from getPreviousErr above.
 	if previousDoc == nil {
-		logger.ManagementLog.Warnf("patch for unregistered NF instance [%s]", nfInstanceID)
+		logger.ManagementLog.Warnw("Update for an NF that is not registered", "nf_instance", nfInstanceID)
 		return nil, errNfInstanceNotFound
 	}
 
 	previousProfile, decodeErr := decodeNFProfile(previousDoc)
 	if decodeErr != nil {
-		logger.ManagementLog.Errorln("failed to decode NF instance:", decodeErr)
+		logger.ManagementLog.Errorw("Failed to decode NF instance", "error", decodeErr)
 		return nil, decodeErr
 	}
 
 	updatedProfile, patchErr := applyJSONPatchToNFProfile(previousProfile, patchJSON)
 	if patchErr != nil {
-		logger.ManagementLog.Errorln("patch error in UpdateNFInstanceProcedure:", patchErr)
+		logger.ManagementLog.Errorw("Patch error in UpdateNFInstanceProcedure", "error", patchErr)
 		return nil, fmt.Errorf("patch error: %v", patchErr)
 	}
 
@@ -601,13 +603,13 @@ func updateNFInstanceProcedure(nfInstanceID string, patchJSON []byte) (*models.N
 	}
 
 	if validateErr := nrfContext.ValidateAllowedNfDomains(updatedProfile); validateErr != nil {
-		logger.ManagementLog.Errorln("patched NF profile is invalid, rejecting without persisting:", validateErr)
+		logger.ManagementLog.Errorw("Patched NF profile is invalid, rejecting without persisting", "error", validateErr)
 		return nil, fmt.Errorf("%w: %v", errInvalidPatchedNfProfile, validateErr)
 	}
 
 	candidate, marshalErr := nfProfileToBSONMap(updatedProfile)
 	if marshalErr != nil {
-		logger.ManagementLog.Errorln("failed to marshal patched NF profile:", marshalErr)
+		logger.ManagementLog.Errorw("Failed to marshal patched NF profile", "error", marshalErr)
 		return nil, fmt.Errorf("failed to marshal patched NF profile: %v", marshalErr)
 	}
 
@@ -632,17 +634,18 @@ func updateNFInstanceProcedure(nfInstanceID string, patchJSON []byte) (*models.N
 
 	replaced, replaceErr := dbadapter.DBClient.RestfulAPIReplaceIfUnchanged(collName, filter, previousDoc, candidate)
 	if replaceErr != nil {
-		logger.ManagementLog.Errorf("failed to persist patched NF instance [%s]: %v", nfInstanceID, replaceErr)
+		logger.ManagementLog.Errorw("Failed to persist patched NF instance", "nf_instance", nfInstanceID, "error", replaceErr)
 		return nil, fmt.Errorf("failed to persist patched NF instance: %v", replaceErr)
 	}
 	if !replaced {
-		logger.ManagementLog.Warnf("NF instance [%s] was modified concurrently; rejecting instead of replaying the patch", nfInstanceID)
+		logger.ManagementLog.Warnw("NF profile changed by another update at the same time: this update is refused", "nf_instance", nfInstanceID)
 		return nil, errConcurrentNfInstanceUpdate
 	}
 
 	profileCache.evict(nfInstanceID)
 
-	logger.ManagementLog.Infof("nf profile [%s] update success", updatedProfile.NfType)
+	logger.ManagementLog.Infow("NF profile updated", "nf", updatedProfile.NfType, "nf_instance", nfInstanceID,
+		"status", updatedProfile.NfStatus)
 	return &updatedProfile, nil
 }
 
@@ -656,7 +659,7 @@ func GetNFInstanceProcedure(nfInstanceID string) *models.NFProfile {
 
 	decodedProfiles, decodeErr := util.Decode([]map[string]any{response}, time.RFC3339)
 	if decodeErr != nil || len(decodedProfiles) == 0 {
-		logger.ManagementLog.Warnf("failed to decode NF profile for %s: %v", nfInstanceID, decodeErr)
+		logger.ManagementLog.Warnw("Failed to decode NF profile", "nf_instance", nfInstanceID, "error", decodeErr)
 		return nil
 	}
 
@@ -680,7 +683,7 @@ func GetNFInstanceProcedure(nfInstanceID string) *models.NFProfile {
 func notifySubscribers(nf models.NFProfile, event models.NotificationEventType, nfInstanceUri string) {
 	for _, uri := range nrfContext.GetNotificationUri(nf) {
 		if pd := SendNFStatusNotify(event, nfInstanceUri, uri); pd != nil {
-			logger.ManagementLog.Warnf("NF status notification to %s failed: %+v", uri, pd)
+			logger.ManagementLog.Warnw("NF status notification failed", "uri", uri, "problem", fmt.Sprintf("%+v", pd))
 		}
 	}
 }
@@ -700,11 +703,11 @@ const (
 func NFRegisterProcedure(nfProfile models.NFProfile) (outcome nfRegistrationOutcome, header http.Header,
 	response *models.NFProfile, problemDetails *models.ProblemDetails,
 ) {
-	logger.ManagementLog.Debugln("[NRF] In NFRegisterProcedure")
+	logger.ManagementLog.Debugw("In NFRegisterProcedure")
 	var nf models.NFProfile
 	err := nrfContext.NnrfNFManagementDataModel(&nf, nfProfile)
 	if err != nil {
-		logger.ManagementLog.Errorln("NfProfile Validation failed", err)
+		logger.ManagementLog.Errorw("NfProfile Validation failed", "error", err)
 		problemDetails = utils.ProblemDetailsWithCause("NF profile validation failed", http.StatusBadRequest, err.Error(), utils.CauseInvalidRequest)
 		return nfProfileCreated, nil, nil, problemDetails
 	}
@@ -715,13 +718,13 @@ func NFRegisterProcedure(nfProfile models.NFProfile) (outcome nfRegistrationOutc
 	putData := bson.M{}
 	bsonBytes, err := bson.Marshal(nf)
 	if err != nil {
-		logger.ManagementLog.Errorln("bson marshal error in NFRegisterProcedure:", err)
+		logger.ManagementLog.Errorw("Bson marshal error in NFRegisterProcedure", "error", err)
 		problemDetails = utils.ProblemDetailsSystemFailure(err.Error())
 		return nfProfileCreated, nil, nil, problemDetails
 	}
 	err = bson.Unmarshal(bsonBytes, &putData)
 	if err != nil {
-		logger.ManagementLog.Errorln("bson unmarshal error in NFRegisterProcedure:", err)
+		logger.ManagementLog.Errorw("Bson unmarshal error in NFRegisterProcedure", "error", err)
 		problemDetails = utils.ProblemDetailsSystemFailure(err.Error())
 		return nfProfileCreated, nil, nil, problemDetails
 	}
@@ -740,7 +743,7 @@ func NFRegisterProcedure(nfProfile models.NFProfile) (outcome nfRegistrationOutc
 		// logged and the registration goes ahead, reported as a creation.
 		existing, getErr := dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 		if getErr != nil {
-			logger.ManagementLog.Warnln("Error fetching existing NF profile: ", getErr)
+			logger.ManagementLog.Warnw("Error fetching existing NF profile", "error", getErr)
 		} else {
 			replacedBeforeCleanup = len(existing) > 0
 		}
@@ -750,7 +753,7 @@ func NFRegisterProcedure(nfProfile models.NFProfile) (outcome nfRegistrationOutc
 		putData[fieldExpireAt] = timein
 		nfs, getErr := dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 		if getErr != nil {
-			logger.ManagementLog.Warnln("Error fetching existing NF profile: ", getErr)
+			logger.ManagementLog.Warnw("Error fetching existing NF profile", "error", getErr)
 			return nfProfileCreated, nil, nil, utils.ProblemDetailsSystemFailure(getErr.Error())
 		}
 		if len(nfs) == 0 {
@@ -784,7 +787,7 @@ func handleNFProfileUpdateOrCreate(
 	// mean the cleanup sparing the registering instance's own profile.
 	existed, err := dbadapter.DBClient.RestfulAPIPutOne(collName, filter, putData)
 	if err != nil {
-		logger.ManagementLog.Errorln("RestfulAPIPutOne error:", err)
+		logger.ManagementLog.Errorw("RestfulAPIPutOne error", "error", err)
 		return nfProfileCreated, nil, nil, utils.ProblemDetailsSystemFailure(err.Error())
 	}
 	existed = existed || replacedBeforeCleanup
@@ -795,9 +798,11 @@ func handleNFProfileUpdateOrCreate(
 		outcome = nfProfileReplaced
 		notificationEvent = models.NOTIFICATIONEVENTTYPE_NF_PROFILE_CHANGED
 		profileCache.evict(nf.GetNfInstanceId())
-		logger.ManagementLog.Infoln("RestfulAPIPutOne update")
+		logger.ManagementLog.Infow("NF registered again: its profile is replaced", "nf", nfProfile.GetNfType(),
+			"nf_instance", nfProfile.GetNfInstanceId(), "addr", fmt.Sprint(nfProfile.GetIpv4Addresses()))
 	} else {
-		logger.ManagementLog.Infoln("create NF Profile", nfProfile.GetNfType())
+		logger.ManagementLog.Infow("NF registered", "nf", nfProfile.GetNfType(), "nf_instance", nfProfile.GetNfInstanceId(),
+			"addr", fmt.Sprint(nfProfile.GetIpv4Addresses()))
 	}
 
 	notifySubscribers(nf, notificationEvent, locationHeaderValue)
@@ -810,7 +815,7 @@ func handleNFProfileUpdateOrCreate(
 	if outcome == nfProfileCreated {
 		header = make(http.Header)
 		header.Add("Location", locationHeaderValue)
-		logger.ManagementLog.Infoln("location header:", locationHeaderValue)
+		logger.ManagementLog.Infow("Location header", "location_header_value", tossilog.Text(locationHeaderValue))
 	}
 	return outcome, header, &nf, nil
 }
@@ -829,7 +834,7 @@ func GetNfTypeBySubscriptionID(subscriptionID string) (nfType string, found bool
 	filter := bson.M{fieldSubscriptionId: subscriptionID}
 	response, err := dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 	if err != nil {
-		logger.ManagementLog.Errorf("error fetching subscription [%s]: %v", subscriptionID, err)
+		logger.ManagementLog.Errorw("Error fetching subscription", "subscription", subscriptionID, "error", err)
 		return nfTypeUnknown, false, err
 	}
 	if response == nil {
@@ -863,7 +868,7 @@ func SendNFStatusNotify(Notification_event models.NotificationEventType, nfInsta
 	}
 	body, err := json.Marshal(notificationData)
 	if err != nil {
-		logger.ManagementLog.Infof("notify fail: %+v", err)
+		logger.ManagementLog.Infow("Notify fail", "error", err)
 		problemDetails := utils.ProblemDetailsWithCause("Notification error", http.StatusInternalServerError, err.Error(), utils.CauseNotificationError)
 		return problemDetails
 	}
@@ -873,7 +878,7 @@ func SendNFStatusNotify(Notification_event models.NotificationEventType, nfInsta
 
 	req, err := http.NewRequestWithContext(notifyCtx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		logger.ManagementLog.Infof("notify fail: %+v", err)
+		logger.ManagementLog.Infow("Notify fail", "error", err)
 		problemDetails := utils.ProblemDetailsWithCause("Notification error", http.StatusInternalServerError, err.Error(), utils.CauseNotificationError)
 		return problemDetails
 	}
@@ -882,18 +887,18 @@ func SendNFStatusNotify(Notification_event models.NotificationEventType, nfInsta
 
 	res, err := nfStatusNotifyHTTPClient.Do(req)
 	if err != nil {
-		logger.ManagementLog.Infof("notify fail: %+v", err)
+		logger.ManagementLog.Infow("Notify fail", "error", err)
 		problemDetails := utils.ProblemDetailsWithCause("Notification error", http.StatusInternalServerError, err.Error(), utils.CauseNotificationError)
 		return problemDetails
 	}
 	if res != nil {
 		defer func() {
 			if resCloseErr := res.Body.Close(); resCloseErr != nil {
-				logger.ManagementLog.Errorf("NotificationApi response body cannot close: %+v", resCloseErr)
+				logger.ManagementLog.Errorw("NotificationApi response body cannot close", "error", resCloseErr)
 			}
 		}()
 		if status := res.StatusCode; status != http.StatusNoContent && status != http.StatusOK {
-			logger.ManagementLog.Warnln("error status in NotificationPost:", status)
+			logger.ManagementLog.Warnw("Error status in NotificationPost", "status", tossilog.Text(status))
 			responseBody, readErr := io.ReadAll(res.Body)
 			if readErr == nil && len(responseBody) > 0 {
 				var remoteProblem models.ProblemDetails

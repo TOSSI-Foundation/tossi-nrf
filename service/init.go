@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	openapiLogger "github.com/Shiva-Marshall/Tossi-libs/openapi/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/util/http2_util"
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	openapiLogger "github.com/TOSSI-Foundation/Tossi-libs/openapi/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/http2_util"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/omec-project/nrf/accesstoken"
 	"github.com/omec-project/nrf/context"
 	"github.com/omec-project/nrf/dbadapter"
@@ -58,7 +58,7 @@ func (nrf *NRF) Initialize(c *cli.Command) error {
 
 	absPath, err := filepath.Abs(config.cfg)
 	if err != nil {
-		logger.CfgLog.Errorln(err)
+		logger.CfgLog.Errorw("Initialize failed", "error", err)
 		return err
 	}
 
@@ -82,7 +82,7 @@ func (nrf *NRF) Initialize(c *cli.Command) error {
 func (nrf *NRF) setLogLevel() {
 	cfgLogger := factory.NrfConfig.Logger
 	if cfgLogger == nil {
-		logger.InitLog.Warnln("NRF config without log level setting!!!")
+		logger.InitLog.Warnw("NRF config without log level setting")
 		return
 	}
 
@@ -92,7 +92,7 @@ func (nrf *NRF) setLogLevel() {
 }
 
 func (nrf *NRF) Start() {
-	logger.InitLog.Infoln("server started")
+	logger.InitLog.Infow("Starting the NF services")
 	config := factory.NrfConfig.Configuration
 	dbadapter.ConnectToDBClient(config.MongoDBName, config.MongoDBUrl, config.MongoDBStreamEnable, config.NfProfileExpiryEnable)
 
@@ -120,36 +120,37 @@ func (nrf *NRF) Start() {
 	}()
 
 	bindAddr := factory.NrfConfig.GetSbiBindingAddr()
-	logger.InitLog.Infof("binding addr: [%s]", bindAddr)
+	logger.InitLog.Infow("Binding addr", "bind_addr", bindAddr)
 	sslLog := filepath.Dir(factory.NrfConfig.CfgLocation) + "/sslkey.log"
 	server, err := http2_util.NewServer(bindAddr, sslLog, router)
 
 	if server == nil {
-		logger.InitLog.Errorf("initialize HTTP server failed: %+v", err)
+		logger.InitLog.Errorw("Initialize HTTP server failed", "error", err)
 		return
 	}
 
 	if err != nil {
-		logger.InitLog.Warnf("initialize HTTP server: %+v", err)
+		logger.InitLog.Warnw("SBI server could not be set up", "error", err)
 	}
 
 	serverScheme := factory.NrfConfig.GetSbiScheme()
+	utilLogger.LogReady(logger.AppLog, "NRF", "sbi", bindAddr, "scheme", serverScheme)
 	switch serverScheme {
 	case "http":
 		err = server.ListenAndServe()
 	case "https":
 		err = server.ListenAndServeTLS(config.Sbi.TLS.PEM, config.Sbi.TLS.Key)
 	default:
-		logger.InitLog.Fatalf("HTTP server setup failed: invalid server scheme %+v", serverScheme)
+		logger.InitLog.Fatalw("HTTP server setup failed: invalid server scheme", "server_scheme", utilLogger.Text(serverScheme))
 		return
 	}
 
 	if err != nil {
-		logger.InitLog.Fatalf("HTTP server setup failed: %+v", err)
+		logger.InitLog.Fatalw("HTTP server setup failed", "error", err)
 	}
 }
 
 func (nrf *NRF) Terminate() {
-	logger.InitLog.Infoln("terminating NRF")
-	logger.InitLog.Infoln("NRF terminated")
+	logger.InitLog.Infow("TossiCore NRF stopping")
+	logger.InitLog.Infow("TossiCore NRF stopped")
 }
