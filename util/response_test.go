@@ -17,7 +17,7 @@ import (
 
 type quietLogger struct{}
 
-func (quietLogger) Warnf(string, ...any) {}
+func (quietLogger) Warnw(string, ...any) {}
 
 // gin's defaults for an unserved path and an undefined method are plain text,
 // which an SBI client cannot parse. The API definitions type every error

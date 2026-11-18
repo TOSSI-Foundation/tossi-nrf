@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/gin-gonic/gin"
 )
 
@@ -22,7 +22,7 @@ const (
 // WarnLogger is the slice of a logger these handlers need, kept as a local
 // interface so this package does not take a dependency on a logging library.
 type WarnLogger interface {
-	Warnf(template string, args ...any)
+	Warnw(msg string, keysAndValues ...any)
 }
 
 // ResponseContentType returns the media type a response with this status must
@@ -44,12 +44,12 @@ func RegisterProblemHandlers(router *gin.Engine, log WarnLogger) {
 	router.HandleMethodNotAllowed = true
 
 	router.NoRoute(func(c *gin.Context) {
-		log.Warnf("no route for %s %s", c.Request.Method, c.Request.URL.Path)
+		log.Warnw("Request for a path that does not exist", "method", c.Request.Method, "path", c.Request.URL.Path)
 		WriteProblem(c, http.StatusNotFound,
 			utils.ProblemDetailsContextNotFound("resource not found"))
 	})
 	router.NoMethod(func(c *gin.Context) {
-		log.Warnf("method %s not defined for %s", c.Request.Method, c.Request.URL.Path)
+		log.Warnw("Request method not allowed for this path", "method", c.Request.Method, "path", c.Request.URL.Path)
 		WriteProblem(c, http.StatusMethodNotAllowed,
 			utils.ProblemDetails("Method Not Allowed", http.StatusMethodNotAllowed,
 				"the API does not define this method for this resource"))

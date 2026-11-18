@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

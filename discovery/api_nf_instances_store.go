@@ -20,9 +20,9 @@ package discovery
 import (
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/nrf/logger"
 	"github.com/omec-project/nrf/producer"
@@ -32,14 +32,14 @@ import (
 // Get /nf-instances
 // Search a collection of NF Instances
 func HTTPSearchNFInstances(c *gin.Context) {
-	logger.DiscoveryLog.Infoln("Handle Get /nf-instances")
+	logger.DiscoveryLog.Infow("Request received", "route", "GET /nf-instances")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Query = c.Request.URL.Query()
 	httpResponse := producer.HandleNFDiscoveryRequest(req)
 
 	responseBody, err := openapi.SetBody(httpResponse.Body, "application/json")
 	if err != nil {
-		logger.DiscoveryLog.Warnln(err)
+		logger.DiscoveryLog.Warnw("Search NF instances failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		nrfUtil.WriteProblem(c, http.StatusInternalServerError, problemDetails)
 	} else {

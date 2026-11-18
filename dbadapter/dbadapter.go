@@ -8,10 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/util/mongoapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 	"github.com/google/uuid"
 	"github.com/omec-project/nrf/logger"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -203,14 +204,14 @@ func (db *MongoDBClient) RestfulAPIReplaceIfUnchanged(collName string, filter bs
 }
 
 func iterateChangeStream(routineCtx context.Context, stream *mongo.ChangeStream) {
-	logger.AppLog.Infoln("iterate change stream for timeout")
+	logger.AppLog.Infow("Iterate change stream for timeout")
 	defer stream.Close(routineCtx)
 	for stream.Next(routineCtx) {
 		var data bson.M
 		if err := stream.Decode(&data); err != nil {
 			panic(err)
 		}
-		logger.AppLog.Infoln("iterate stream:", data)
+		logger.AppLog.Infow("Iterate stream", "data", tossilog.Text(data))
 	}
 }
 
@@ -219,11 +220,11 @@ func ConnectToDBClient(dbName string, url string, enableStream bool, nfProfileEx
 	for {
 		client, err := mongoapi.NewMongoClient(url, dbName)
 		if err != nil || client == nil {
-			logger.AppLog.Infoln("MongoDB Connection Failed:", err)
+			logger.AppLog.Infow("MongoDB Connection Failed", "error", err)
 			time.Sleep(2 * time.Second)
 			continue
 		}
-		logger.AppLog.Infoln("MongoDB Connection Successful")
+		logger.AppLog.Infow("MongoDB Connection Successful")
 		rawClient = client
 		break
 	}
@@ -234,7 +235,7 @@ func ConnectToDBClient(dbName string, url string, enableStream bool, nfProfileEx
 	DBClient = wrapped
 
 	if enableStream {
-		logger.AppLog.Infoln("MongoDB Change stream Enabled")
+		logger.AppLog.Infow("MongoDB Change stream Enabled")
 		database := wrapped.Client.Database(dbName)
 		NfProfileColl := database.Collection("NfProfile")
 		// create stream to monitor actions on the collection
@@ -255,7 +256,7 @@ func ConnectToDBClient(dbName string, url string, enableStream bool, nfProfileEx
 		// every NF registration, update and deregistration. Without the indexes
 		// each one scans, and nothing at runtime reports it -- the notifications
 		// still go out, just after a scan per condition.
-		logger.AppLog.Fatalf("could not ensure the Subscriptions indexes: %v", err)
+		logger.AppLog.Fatalw("Could not ensure the Subscriptions indexes", "error", err)
 	}
 
 	// Outside the nfProfileExpiryEnable branch below: registration, heartbeat,
@@ -266,11 +267,11 @@ func ConnectToDBClient(dbName string, url string, enableStream bool, nfProfileEx
 	if err := ensureIndexes(nfProfileCtx, wrapped, nfProfileCollection, nfProfileIndexes()); err != nil {
 		// Without it every one of those lookups scans NfProfile, and the NRF
 		// still answers correctly -- only slower as the collection grows.
-		logger.AppLog.Fatalf("could not ensure the NfProfile indexes: %v", err)
+		logger.AppLog.Fatalw("Could not ensure the NfProfile indexes", "error", err)
 	}
 
 	if nfProfileExpiryEnable {
-		logger.AppLog.Infoln("NfProfile document expiry enabled")
+		logger.AppLog.Infow("NfProfile document expiry enabled")
 		ctx, cancel := context.WithTimeout(context.Background(), ttlIndexRetryTimeout)
 		defer cancel()
 		if err := ensureTTLIndex(ctx, &wrapped.MongoClient, nfProfileCollection, ttlIndexField); err != nil {
@@ -278,8 +279,7 @@ func ConnectToDBClient(dbName string, url string, enableStream bool, nfProfileEx
 			// nfProfileExpiryEnable is set. Running without it leaks dead profiles
 			// into NF discovery forever, so exit and let the deployment restart the
 			// NRF once MongoDB accepts writes instead of serving stale endpoints.
-			logger.AppLog.Fatalf("could not ensure ttl index for field '%s' in collection '%s': %v",
-				ttlIndexField, nfProfileCollection, err)
+			logger.AppLog.Fatalw("Could not ensure ttl index for field '' in collection ''", "ttl_index_field", ttlIndexField, "nf_profile_collection", nfProfileCollection, "error", err)
 		}
 	}
 	return DBClient
@@ -328,8 +328,7 @@ func retryEnsure(ctx context.Context, description string, once func() error) err
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("gave up after %d attempts: %w (last error: %v)", attempt, ctxErr, err)
 		}
-		logger.AppLog.Warnf("attempt %d to ensure %s failed, retrying in %s: %v",
-			attempt, description, backoff, err)
+		logger.AppLog.Warnw("Attempt to ensure failed, retrying", "attempt", attempt, "description", description, "backoff", backoff, "error", err)
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("gave up after %d attempts: %w (last error: %v)", attempt, ctx.Err(), err)
@@ -431,7 +430,7 @@ func ensureIndexes(ctx context.Context, db indexEnsurer, collName string, specs 
 		if err != nil {
 			return fmt.Errorf("could not ensure %s: %w", description, err)
 		}
-		logger.AppLog.Infof("%s is present", description)
+		logger.AppLog.Infow("Is present", "description", description)
 	}
 	return nil
 }
@@ -448,14 +447,12 @@ func ensureTTLIndexOnce(ctx context.Context, db *mongoapi.MongoClient, collName,
 	switch state {
 	case ttlIndexPresent:
 		if seconds != 0 {
-			logger.AppLog.Warnf("index '%s' in collection '%s' expires documents %d seconds after '%s' "+
-				"instead of at the time stored in it", name, collName, seconds, timeField)
+			logger.AppLog.Warnw("Index '' in collection '' expires documents seconds after '' instead of at the time stored in it", "name", name, "coll_name", collName, "seconds", seconds, "time_field", timeField)
 		}
-		logger.AppLog.Infof("ttl index exists for field '%s' in collection '%s'", timeField, collName)
+		logger.AppLog.Infow("Ttl index exists for field '' in collection ''", "time_field", timeField, "coll_name", collName)
 		return nil
 	case ttlIndexConflicting:
-		logger.AppLog.Warnf("index '%s' in collection '%s' has no expireAfterSeconds, so expired documents are "+
-			"never removed; dropping it to recreate it as a ttl index", name, collName)
+		logger.AppLog.Warnw("Index '' in collection '' has no expireAfterSeconds, so expired documents are never removed; dropping it to recreate it as a ttl index", "name", name, "coll_name", collName)
 		if dropErr := db.RestfulAPIDropTTLIndexWithContext(opCtx, collName, name); dropErr != nil {
 			return dropErr
 		}
@@ -466,8 +463,7 @@ func ensureTTLIndexOnce(ctx context.Context, db *mongoapi.MongoClient, collName,
 		// An index of the same name with different options blocks creation. Drop
 		// it here so the next attempt starts from a clean collection.
 		if mongoapi.IsIndexOptionsConflict(err) {
-			logger.AppLog.Warnf("index '%s' in collection '%s' conflicts with the ttl index, dropping it: %v",
-				timeField, collName, err)
+			logger.AppLog.Warnw("Index '' in collection '' conflicts with the ttl index, dropping it", "time_field", timeField, "coll_name", collName, "error", err)
 			if dropErr := db.RestfulAPIDropTTLIndexWithContext(opCtx, collName, timeField); dropErr != nil {
 				return errors.Join(err, dropErr)
 			}
@@ -484,7 +480,7 @@ func ensureTTLIndexOnce(ctx context.Context, db *mongoapi.MongoClient, collName,
 		return fmt.Errorf("ttl index for field '%s' in collection '%s' is still absent after creation",
 			timeField, collName)
 	}
-	logger.AppLog.Infof("ttl index created for field '%s' in collection '%s'", timeField, collName)
+	logger.AppLog.Infow("Ttl index created for field '' in collection ''", "time_field", timeField, "coll_name", collName)
 	return nil
 }
 

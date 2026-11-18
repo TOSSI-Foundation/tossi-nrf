@@ -14,7 +14,7 @@ import (
 	"os"
 	"strconv"
 
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/omec-project/nrf/logger"
 )
 
@@ -89,7 +89,7 @@ func (c *Config) GetSbiBindingAddr() string {
 	}
 	if c.Configuration.Sbi.BindingIPv4 != "" {
 		if bindIPv4 := os.Getenv(c.Configuration.Sbi.BindingIPv4); bindIPv4 != "" {
-			logger.CfgLog.Infof("parsing ServerIPv4 [%s] from ENV Variable", bindIPv4)
+			logger.CfgLog.Infow("Parsing ServerIPv4 from ENV Variable", "server_i_pv4", bindIPv4)
 			bindAddr = bindIPv4 + ":"
 		} else {
 			bindAddr = c.Configuration.Sbi.BindingIPv4 + ":"
