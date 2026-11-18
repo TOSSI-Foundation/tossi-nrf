@@ -21,8 +21,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/nrf/logger"
 	nrfUtil "github.com/omec-project/nrf/util"
@@ -84,7 +84,7 @@ func requireContentType(c *gin.Context, accepted ...string) bool {
 			}
 		}
 	}
-	logger.ManagementLog.Warnf("unsupported Content-Type %q, expected one of %v", raw, accepted)
+	logger.ManagementLog.Warnw("Unsupported Content-Type, expected one", "content_type", raw, "accepted", utilLogger.Text(accepted))
 	problemDetails := utils.ProblemDetails("Unsupported Media Type", http.StatusUnsupportedMediaType,
 		fmt.Sprintf("Content-Type must be one of %s", strings.Join(accepted, ", ")))
 	nrfUtil.WriteProblem(c, http.StatusUnsupportedMediaType, problemDetails)

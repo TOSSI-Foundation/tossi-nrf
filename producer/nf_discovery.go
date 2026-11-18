@@ -9,6 +9,7 @@ package producer
 import (
 	"encoding/json"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -19,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/omec-project/nrf/context"
 	"github.com/omec-project/nrf/dbadapter"
@@ -70,7 +71,7 @@ const (
 	queryParamSupportedFeatures     = "supported-features"
 	// queryParamRequesterNfInstanceFqdn is the TS 29.510 Query-4 parameter
 	// name, matching the OpenAPI definition used by
-	// github.com/Shiva-Marshall/Tossi-libs/openapi's generated NFDiscovery client.
+	// github.com/TOSSI-Foundation/Tossi-libs/openapi's generated NFDiscovery client.
 	// This NRF previously matched the misspelled "requester-nfinstance-fqdn"
 	// (missing the hyphen before "instance"), so it silently ignored the
 	// parameter as sent by any spec-compliant client.
@@ -224,7 +225,7 @@ func marshalExplodedPlmnIDList(queryParameters url.Values, prefix string) (strin
 		}
 		marshaled, err := json.Marshal(plmnID)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("marshal error in exploded plmnID:", err)
+			logger.DiscoveryLog.Warnw("Marshal error in exploded plmnID", "error", err)
 			return "", false
 		}
 		encoded = append(encoded, string(marshaled))
@@ -247,7 +248,7 @@ func marshalExplodedSnssaiList(queryParameters url.Values, prefix string) (strin
 		if index < len(sstValues) && sstValues[index] != "" {
 			sstValue, err := strconv.ParseInt(sstValues[index], 10, 32)
 			if err != nil {
-				logger.DiscoveryLog.Warnln("parse error in exploded snssai sst:", err)
+				logger.DiscoveryLog.Warnw("Parse error in exploded snssai sst", "error", err)
 				return "", false
 			}
 			snssai.SetSst(int32(sstValue))
@@ -257,7 +258,7 @@ func marshalExplodedSnssaiList(queryParameters url.Values, prefix string) (strin
 		}
 		marshaled, err := json.Marshal(snssai)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("marshal error in exploded snssai:", err)
+			logger.DiscoveryLog.Warnw("Marshal error in exploded snssai", "error", err)
 			return "", false
 		}
 		encoded = append(encoded, string(marshaled))
@@ -281,7 +282,7 @@ func marshalExplodedTai(queryParameters url.Values, prefix string) (string, bool
 
 	marshaled, err := json.Marshal(tai)
 	if err != nil {
-		logger.DiscoveryLog.Warnln("marshal error in exploded tai:", err)
+		logger.DiscoveryLog.Warnw("Marshal error in exploded tai", "error", err)
 		return "", false
 	}
 	return string(marshaled), true
@@ -300,7 +301,7 @@ func marshalExplodedGuami(queryParameters url.Values, prefix string) (string, bo
 	guami := models.NewGuami(*plmnID, amfID)
 	marshaled, err := json.Marshal(guami)
 	if err != nil {
-		logger.DiscoveryLog.Warnln("marshal error in exploded guami:", err)
+		logger.DiscoveryLog.Warnw("Marshal error in exploded guami", "error", err)
 		return "", false
 	}
 	return string(marshaled), true
@@ -363,20 +364,20 @@ func buildSnssaisElemMatchFilters(raw string) []bson.M {
 		snssaiStruct := models.NewSnssaiWithDefaults()
 		err := json.Unmarshal([]byte(encodedValue), snssaiStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("unmarshal error in snssaiStruct:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal error in snssaiStruct", "error", err)
 			continue
 		}
 
 		snssaiByteArray, err := bson.Marshal(snssaiStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("marshal error in snssaiStruct:", err)
+			logger.DiscoveryLog.Warnw("Marshal error in snssaiStruct", "error", err)
 			continue
 		}
 
 		snssaiBsonM := bson.M{}
 		err = bson.Unmarshal(snssaiByteArray, &snssaiBsonM)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("unmarshal error in snssaiBsonM:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal error in snssaiBsonM", "error", err)
 			continue
 		}
 		for key, value := range snssaiBsonM {
@@ -397,7 +398,8 @@ func buildSnssaisElemMatchFilters(raw string) []bson.M {
 
 func HandleNFDiscoveryRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	// Get all query parameters
-	logger.DiscoveryLog.Infoln("Handle NFDiscoveryRequest")
+	logger.DiscoveryLog.Infow("NF discovery request received", "target", request.Query.Get("target-nf-type"),
+		"requester", request.Query.Get("requester-nf-type"))
 
 	response, problemDetails := NFDiscoveryProcedure(request.Query)
 	requesterNfType, targetNfType := GetRequesterAndTargetNfTypeGivenQueryParameters(request.Query)
@@ -412,7 +414,7 @@ func HandleNFDiscoveryRequest(request *httpwrapper.Request) *httpwrapper.Respons
 		return httpwrapper.NewResponse(int(problemDetails.GetStatus()), nil, problemDetails)
 	}
 	problemDetails = utils.ProblemDetailsSystemFailure("discovery produced no result")
-	logger.DiscoveryLog.Errorln("discovery failed: procedure returned neither a result nor a problem")
+	logger.DiscoveryLog.Errorw("Discovery failed: procedure returned neither a result nor a problem")
 	stats.IncrementNrfNfInstancesStats(requesterNfType, targetNfType, "FAILURE")
 	return httpwrapper.NewResponse(http.StatusInternalServerError, nil, problemDetails)
 }
@@ -435,7 +437,7 @@ func NFDiscoveryProcedure(queryParameters url.Values) (response *models.SearchRe
 
 	// Build Query Filter
 	filter := buildFilter(queryParameters)
-	logger.DiscoveryLog.Debugln("query filter:", filter)
+	logger.DiscoveryLog.Debugw("Query filter", "filter", tossilog.Lazy(filter))
 
 	// Use the filter to find documents
 	nfProfilesRaw, err := dbadapter.DBClient.RestfulAPIGetMany(collNfProfile, filter)
@@ -448,13 +450,13 @@ func NFDiscoveryProcedure(queryParameters url.Values) (response *models.SearchRe
 		// in particular) would silently return profiles the full MongoDB query
 		// would have excluded; fail closed instead of degrading in that case.
 		if !queryUsesOnlyFallbackSupportedParameters(queryParameters) {
-			logger.DiscoveryLog.Errorln("NF profile query error, and query uses parameters the URI-list fallback cannot fully evaluate:", err)
+			logger.DiscoveryLog.Errorw("NF profile query error, and query uses parameters the URI-list fallback cannot fully evaluate", "error", err)
 			return nil, utils.ProblemDetailsSystemFailure(err.Error())
 		}
-		logger.DiscoveryLog.Errorln("NF profile query error:", err)
+		logger.DiscoveryLog.Errorw("NF profile query error", "error", err)
 		nfProfilesRaw = nil
 	}
-	logger.DiscoveryLog.Debugf("primary discovery raw count: %d", len(nfProfilesRaw))
+	logger.DiscoveryLog.Debugw("Primary discovery raw count", "nf_profiles_raw_count", len(nfProfilesRaw))
 
 	// sort nfprofiles based on expiry timestamp before decoding so that the
 	// ordering is reflected in the returned SearchResult. requester-nf-instance-fqdn
@@ -488,7 +490,7 @@ func validateComplexQuery(queryParameters url.Values) *models.ProblemDetails {
 			// instead of the 400 a client error deserves; filterByComplexQuery
 			// also relies on every complexQuery having already been rejected
 			// here if it fails to parse.
-			logger.DiscoveryLog.Warnln("unmarshal complexQuery Error:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal complexQuery Error", "error", err)
 			problemDetails := utils.ProblemDetailsWithCause("Invalid Parameter", http.StatusBadRequest, "complexQuery is not valid JSON", utils.CauseInvalidRequest)
 			problemDetails.SetInvalidParams([]models.InvalidParam{
 				{Param: queryParamComplexQuery},
@@ -831,9 +833,9 @@ func sortNFProfiles(
 
 	nfProfilesStruct, err := util.Decode(nfProfilesRaw, time.RFC3339)
 	if err != nil {
-		logger.DiscoveryLog.Warnln("NF Profile Raw decode error:", err)
+		logger.DiscoveryLog.Warnw("NF Profile Raw decode error", "error", err)
 	}
-	logger.DiscoveryLog.Debugf("primary discovery decoded count: %d", len(nfProfilesStruct))
+	logger.DiscoveryLog.Debugw("Primary discovery decoded count", "nf_profiles_struct_count", len(nfProfilesStruct))
 
 	// Populate cache so subsequent fallback calls can skip MongoDB+decode.
 	for i, p := range nfProfilesStruct {
@@ -857,13 +859,13 @@ func sortNFProfiles(
 	if len(nfProfilesStruct) == 0 {
 		allProfiles, fallbackErr := loadDiscoveryProfilesFromURIList(queryParameters)
 		if fallbackErr != nil {
-			logger.DiscoveryLog.Warnln("fallback discovery load error:", fallbackErr)
+			logger.DiscoveryLog.Warnw("Fallback discovery load error", "error", fallbackErr)
 		} else {
-			logger.DiscoveryLog.Debugf("fallback discovery decoded count: %d", len(allProfiles))
+			logger.DiscoveryLog.Debugw("Fallback discovery decoded count", "all_profiles_count", len(allProfiles))
 			nfProfilesStruct = filterDiscoveryResults(allProfiles, queryParameters)
 			nfProfilesStruct = filterByRequesterNfInstanceFqdn(nfProfilesStruct, queryParameters)
 			nfProfilesStruct = filterByComplexQuery(nfProfilesStruct, queryParameters)
-			logger.DiscoveryLog.Debugf("fallback filtered count: %d", len(nfProfilesStruct))
+			logger.DiscoveryLog.Debugw("Fallback filtered count", "nf_profiles_struct_count", len(nfProfilesStruct))
 		}
 	}
 	return nfProfilesStruct
@@ -883,12 +885,12 @@ func handleBSFIpConversion(
 				for j, ipv4AddressRange := range ipv4AddressRanges {
 					ipv4IntStart, err := strconv.Atoi(ipv4AddressRange.GetStart())
 					if err != nil {
-						logger.DiscoveryLog.Warnln("ipv4IntStart Atoi Error:", err)
+						logger.DiscoveryLog.Warnw("Ipv4IntStart Atoi Error", "error", err)
 					}
 					(*nfProfilesStruct[i].BsfInfo).Ipv4AddressRanges[j].Start = context.Ipv4IntToIpv4String(int64(ipv4IntStart))
 					ipv4IntEnd, err := strconv.Atoi(ipv4AddressRange.GetEnd())
 					if err != nil {
-						logger.DiscoveryLog.Warnln("ipv4IntEnd Atoi Error:", err)
+						logger.DiscoveryLog.Warnw("Ipv4IntEnd Atoi Error", "error", err)
 					}
 					(*nfProfilesStruct[i].BsfInfo).Ipv4AddressRanges[j].End = context.Ipv4IntToIpv4String(int64(ipv4IntEnd))
 				}
@@ -925,7 +927,7 @@ func loadDiscoveryProfilesFromURIList(queryParameters url.Values) ([]models.NFPr
 		return nil, err
 	}
 
-	logger.DiscoveryLog.Debugf("fallback urilist count: %d", len(uriList.Link.Item))
+	logger.DiscoveryLog.Debugw("Fallback urilist count", "item_count", len(uriList.Link.Item))
 
 	orderedInstanceIDs := make([]string, 0, len(uriList.Link.Item))
 	uniqueInstanceIDs := make([]string, 0, len(uriList.Link.Item))
@@ -989,12 +991,12 @@ func loadDiscoveryProfilesFromURIList(queryParameters url.Values) ([]models.NFPr
 			if decodeErr != nil {
 				// Fall back to per-document decode so one malformed entry does not
 				// discard the entire batch (mirrors the original per-profile loop).
-				logger.DiscoveryLog.Warnf("fallback profile batch decode error, retrying per-profile: %v", decodeErr)
+				logger.DiscoveryLog.Warnw("Fallback profile batch decode error, retrying per-profile", "error", decodeErr)
 				for _, raw := range rawBatch {
 					rawDoc, _ := raw.(map[string]any)
 					single, sErr := util.Decode([]any{raw}, time.RFC3339)
 					if sErr != nil {
-						logger.DiscoveryLog.Warnf("fallback profile decode error: %v", sErr)
+						logger.DiscoveryLog.Warnw("Fallback profile decode failed", "error", sErr)
 						continue
 					}
 					if len(single) == 0 || single[0].GetNfInstanceId() == "" {
@@ -1266,7 +1268,7 @@ func anyNFServiceAllowsFqdn(profile models.NFProfileDiscovery, requesterFqdn str
 func matchesAllowedNfDomainPattern(pattern, requesterFqdn string) bool {
 	re, err := compileAllowedNfDomainPattern(pattern)
 	if err != nil {
-		logger.DiscoveryLog.Warnf("invalid allowedNfDomains pattern %q: %v", pattern, err)
+		logger.DiscoveryLog.Warnw("Invalid allowedNfDomains pattern", "pattern", pattern, "error", err)
 		return false
 	}
 	return re.MatchString(requesterFqdn)
@@ -1522,20 +1524,20 @@ func handleTargetPlmnList(queryParameters url.Values, filter bson.M) {
 				targetPlmnListtruct := models.NewPlmnIdWithDefaults()
 				err := json.Unmarshal([]byte(temptargetPlmn), targetPlmnListtruct)
 				if err != nil {
-					logger.DiscoveryLog.Warnln("unmarshal error in targetPlmnListtruct:", err)
+					logger.DiscoveryLog.Warnw("Unmarshal error in targetPlmnListtruct", "error", err)
 				}
 
 				targetPlmnByteArray, err := bson.Marshal(targetPlmnListtruct)
 				if err != nil {
-					logger.DiscoveryLog.Warnln("marshal error in targetPlmnListtruct:", err)
+					logger.DiscoveryLog.Warnw("Marshal error in targetPlmnListtruct", "error", err)
 				}
 
 				targetPlmnBsonM := bson.M{}
 				err = bson.Unmarshal(targetPlmnByteArray, &targetPlmnBsonM)
 				if err != nil {
-					logger.DiscoveryLog.Errorln("unmarshal error in targetPlmnBsonM:", err)
+					logger.DiscoveryLog.Errorw("Unmarshal error in targetPlmnBsonM", "error", err)
 				}
-				logger.DiscoveryLog.Debugln("temp target Plmn:", temptargetPlmn)
+				logger.DiscoveryLog.Debugw("Temp target Plmn", "temptarget_plmn", tossilog.Lazy(temptargetPlmn))
 
 				targetPlmnListBsonArray = append(targetPlmnListBsonArray, bson.M{fieldPlmnList: bson.M{mongoOpElemMatch: targetPlmnBsonM}})
 			}
@@ -1714,18 +1716,18 @@ func handleTai(queryParameters url.Values, filter bson.M, targetNfType string) {
 		taiStruct := models.NewTaiWithDefaults()
 		err := json.Unmarshal([]byte(tai), taiStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("unmarshal error in taiStruct:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal error in taiStruct", "error", err)
 		}
 
 		taiByteArray, err := bson.Marshal(taiStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln(errUnmarshalTaiByteArray, err)
+			logger.DiscoveryLog.Warnw("TAI failed", "error", errUnmarshalTaiByteArray, "error_2", err)
 		}
 
 		taiBsonM := bson.M{}
 		err = bson.Unmarshal(taiByteArray, &taiBsonM)
 		if err != nil {
-			logger.DiscoveryLog.Warnln(errUnmarshalTaiByteArray, err)
+			logger.DiscoveryLog.Warnw("TAI failed", "error", errUnmarshalTaiByteArray, "error_2", err)
 		}
 		switch targetNfType {
 		case nfTypeSMF:
@@ -1783,18 +1785,18 @@ func handleGuami(queryParameters url.Values, filter bson.M, targetNfType string)
 			guamiStruct := models.NewGuamiWithDefaults()
 			err := json.Unmarshal([]byte(guami), guamiStruct)
 			if err != nil {
-				logger.DiscoveryLog.Warnln("unmarshal error in guamiStruct:", err)
+				logger.DiscoveryLog.Warnw("Unmarshal error in guamiStruct", "error", err)
 			}
 
 			guamiByteArray, err := bson.Marshal(guamiStruct)
 			if err != nil {
-				logger.DiscoveryLog.Warnln(errUnmarshalGuamiByteArray, err)
+				logger.DiscoveryLog.Warnw("Guami failed", "error", errUnmarshalGuamiByteArray, "error_2", err)
 			}
 
 			guamiBsonM := bson.M{}
 			err = bson.Unmarshal(guamiByteArray, &guamiBsonM)
 			if err != nil {
-				logger.DiscoveryLog.Warnln(errUnmarshalGuamiByteArray, err)
+				logger.DiscoveryLog.Warnw("Guami failed", "error", errUnmarshalGuamiByteArray, "error_2", err)
 			}
 
 			guamiFilter := bson.M{
@@ -2332,7 +2334,7 @@ func handleChfSupportedPlmn(queryParameters url.Values, filter bson.M, targetNfT
 		chfSupportedPlmnStruct := models.NewPlmnIdWithDefaults()
 		err := json.Unmarshal([]byte(chfSupportedPlmn), chfSupportedPlmnStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("unmarshal error in chfSupportedPlmnStruct:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal error in chfSupportedPlmnStruct", "error", err)
 		}
 
 		encodedchfSupportedPlmn := chfSupportedPlmnStruct.Mcc + chfSupportedPlmnStruct.Mnc
@@ -2425,7 +2427,7 @@ func handleComplexQuery(queryParameters url.Values, filter bson.M) {
 		complexQueryStruct := &models.ComplexQuery{}
 		err := json.Unmarshal([]byte(complexQuery), complexQueryStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("unmarshal error in complexQuery:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal error in complexQuery", "error", err)
 		}
 		complexQueryFilter := complexQueryFilter(complexQueryStruct)
 		filter[mongoOpAnd] = append(filter[mongoOpAnd].([]bson.M), complexQueryFilter)
@@ -2472,7 +2474,7 @@ func complexQueryUnitAtoms(atoms []models.Atom) map[string]*AtomElem {
 	for _, atom := range atoms {
 		strValue, ok := atom.Value.(string)
 		if !ok {
-			logger.AppLog.Errorln("the value is not a string")
+			logger.AppLog.Errorw("The value is not a string")
 			continue
 		}
 		queryParameters[atom.Attr] = &AtomElem{value: strValue, negative: atom.GetNegative()}
@@ -2686,18 +2688,18 @@ func addTargetPlmnListFilter(queryParameters map[string]*AtomElem, filter bson.M
 				targetPlmnListtruct := models.NewPlmnIdWithDefaults()
 				err := json.Unmarshal([]byte(temptargetPlmn), targetPlmnListtruct)
 				if err != nil {
-					logger.DiscoveryLog.Warnln("unmarshal error in targetPlmnListstruct:", err)
+					logger.DiscoveryLog.Warnw("Unmarshal error in targetPlmnListstruct", "error", err)
 				}
 
 				targetPlmnByteArray, err := bson.Marshal(targetPlmnListtruct)
 				if err != nil {
-					logger.DiscoveryLog.Warnln("marshal error in targetPlmnListtruct:", err)
+					logger.DiscoveryLog.Warnw("Marshal error in targetPlmnListtruct", "error", err)
 				}
 
 				targetPlmnBsonM := bson.M{}
 				err = bson.Unmarshal(targetPlmnByteArray, &targetPlmnBsonM)
 				if err != nil {
-					logger.DiscoveryLog.Warnln("unmarshal error in targetPlmnBsonM:", err)
+					logger.DiscoveryLog.Warnw("Unmarshal error in targetPlmnBsonM", "error", err)
 				}
 
 				targetPlmnListBsonArray = append(targetPlmnListBsonArray, targetPlmnBsonM)
@@ -2916,18 +2918,18 @@ func addTaiFilter(queryParameters map[string]*AtomElem, filter bson.M, logicalOp
 		taiStruct := models.NewTaiWithDefaults()
 		err := json.Unmarshal([]byte(tempTai), taiStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln("unmarshal error in taiStruct:", err)
+			logger.DiscoveryLog.Warnw("Unmarshal error in taiStruct", "error", err)
 		}
 
 		taiByteArray, err := bson.Marshal(taiStruct)
 		if err != nil {
-			logger.DiscoveryLog.Warnln(errUnmarshalTaiByteArray, err)
+			logger.DiscoveryLog.Warnw("Add TAI filter failed", "error", errUnmarshalTaiByteArray, "error_2", err)
 		}
 
 		taiBsonM := bson.M{}
 		err = bson.Unmarshal(taiByteArray, &taiBsonM)
 		if err != nil {
-			logger.DiscoveryLog.Warnln(errUnmarshalTaiByteArray, err)
+			logger.DiscoveryLog.Warnw("Add TAI filter failed", "error", errUnmarshalTaiByteArray, "error_2", err)
 		}
 		switch targetNfType {
 		case nfTypeSMF:
@@ -3006,18 +3008,18 @@ func addGuamiFilter(queryParameters map[string]*AtomElem, filter bson.M, logical
 			guamiStruct := models.NewGuamiWithDefaults()
 			err := json.Unmarshal([]byte(tempguami), guamiStruct)
 			if err != nil {
-				logger.DiscoveryLog.Warnln("unmarshal error in guamiStruct:", err)
+				logger.DiscoveryLog.Warnw("Unmarshal error in guamiStruct", "error", err)
 			}
 
 			guamiByteArray, err := bson.Marshal(guamiStruct)
 			if err != nil {
-				logger.DiscoveryLog.Warnln(errUnmarshalGuamiByteArray, err)
+				logger.DiscoveryLog.Warnw("Add guami filter failed", "error", errUnmarshalGuamiByteArray, "error_2", err)
 			}
 
 			guamiBsonM := bson.M{}
 			err = bson.Unmarshal(guamiByteArray, &guamiBsonM)
 			if err != nil {
-				logger.DiscoveryLog.Warnln(errUnmarshalGuamiByteArray, err)
+				logger.DiscoveryLog.Warnw("Add guami filter failed", "error", errUnmarshalGuamiByteArray, "error_2", err)
 			}
 
 			guamiFilter = bson.M{

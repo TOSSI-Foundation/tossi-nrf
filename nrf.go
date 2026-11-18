@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"os"
 
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
+	"github.com/omec-project/nrf/dbadapter"
 	"github.com/omec-project/nrf/logger"
 	nrf_service "github.com/omec-project/nrf/service"
 	"github.com/urfave/cli/v3"
@@ -25,23 +27,24 @@ var NRF = &nrf_service.NRF{}
 func main() {
 	app := &cli.Command{}
 	app.Name = "nrf"
-	logger.InitLog.Infoln(app.Name)
+	tossilog.LogStart(logger.AppLog, "NRF")
 	app.Usage = "Network Repository Function"
 	app.UsageText = "nrf -cfg <nrf_config_file.conf>"
 	app.Action = action
 	app.Flags = NRF.GetCliCmd()
 
 	if err := app.Run(context.Background(), os.Args); err != nil {
-		logger.AppLog.Fatalf("NRF run error: %v", err)
+		logger.AppLog.Fatalw("NRF run failed", "error", err)
 	}
 }
 
 func action(ctx context.Context, c *cli.Command) error {
 	if err := NRF.Initialize(c); err != nil {
-		logger.CfgLog.Errorf("%+v", err)
+		logger.CfgLog.Errorw("Action failed", "error", err)
 		return fmt.Errorf("failed to initialize")
 	}
 
+	tossilog.StartStatus(logger.AppLog, "NRF", dbadapter.StatusNumbers)
 	NRF.Start()
 
 	return nil

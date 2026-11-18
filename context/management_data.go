@@ -10,13 +10,14 @@ package context
 import (
 	"encoding/json"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"reflect"
 	"regexp"
 	"regexp/syntax"
 	"strconv"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/google/uuid"
 	"github.com/omec-project/nrf/dbadapter"
@@ -321,12 +322,12 @@ func buildNfProfilePlmnList(nfProvidedPlmnList []models.PlmnId, hasProvidedPlmnL
 		return nfProvidedPlmnList, nil
 	}
 	// NF did not provide supported PLMNs: fetch from webconsole
-	logger.ManagementLog.Warnln("PLMN config not provided by NF, using supported PLMNs from webconsole")
+	logger.ManagementLog.Warnw("No PLMN configuration from the NF: using the PLMNs the NMS supports")
 	supportedPlmnList, err := polling.FetchPlmnConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch PLMN config from webconsole: %v", err)
 	}
-	logger.ManagementLog.Debugf("Fetched PLMN list from webconsole: %+v", supportedPlmnList)
+	logger.ManagementLog.Debugw("PLMN list fetched from the NMS", "nms", tossilog.Lazy(supportedPlmnList))
 	if len(supportedPlmnList) == 0 {
 		return nil, fmt.Errorf("PLMN config not provided by NF and no local PLMN config available")
 	}
@@ -336,7 +337,7 @@ func buildNfProfilePlmnList(nfProvidedPlmnList []models.PlmnId, hasProvidedPlmnL
 func SetsubscriptionId() string {
 	id, err := uuid.NewRandom()
 	if err != nil {
-		logger.ManagementLog.Errorf("failed to generate UUID for subscription ID: %v", err)
+		logger.ManagementLog.Errorw("Failed to generate UUID for subscription ID", "error", err)
 		// Fallback to a time-based ID to avoid panicking and keep subscription creation non-fatal
 		return fmt.Sprintf("fallback-%d", time.Now().UnixNano())
 	}
@@ -349,11 +350,11 @@ func nnrfNFManagementCondition(nf *models.NFProfile, nfprofile models.NFProfile)
 		// setting 1day keepAliveTimer value
 		factory.NrfConfig.Configuration.NfKeepAliveTime = 24 * 60 * 60
 	} else if factory.NrfConfig.Configuration.NfKeepAliveTime == 0 {
-		logger.ManagementLog.Infoln("NfProfileExpiryEnable: true but keepAliveTime: 0, setting default keepAliveTimer: 60 sec")
+		logger.ManagementLog.Infow("NF profile without a heartbeat time: using the default", "heartbeat_s", 60)
 		factory.NrfConfig.Configuration.NfKeepAliveTime = 60
 	}
 	nf.SetHeartBeatTimer(factory.NrfConfig.Configuration.NfKeepAliveTime)
-	logger.ManagementLog.Infof("heartbeat timer value: %d sec", nf.GetHeartBeatTimer())
+	logger.ManagementLog.Infow("NF heartbeat time", "heartbeat_s", nf.GetHeartBeatTimer())
 
 	// fqdn
 	if fqdn, ok := nfprofile.GetFqdnOk(); ok {
@@ -394,6 +395,8 @@ func nnrfNFManagementOption(nf *models.NFProfile, nfprofile models.NFProfile) {
 	copyChfInfo(nf, nfprofile)
 
 	copyNrfInfo(nf, nfprofile)
+	copyLmfInfo(nf, nfprofile)
+	copyDefaultNotificationSubscriptions(nf, nfprofile)
 	copyRecoveryTime(nf, nfprofile)
 	copyNfServicePersistence(nf, nfprofile)
 	copyNfServices(nf, nfprofile)
@@ -714,6 +717,25 @@ func copyChfInfo(nf *models.NFProfile, nfprofile models.NFProfile) {
 	}
 }
 
+// copyLmfInfo keeps lmfInfo (TS 29.510 clause 6.1.6.2.46), which the AMF uses
+// to select an LMF by LMF identification (TS 23.273 clause 5.1).
+func copyLmfInfo(nf *models.NFProfile, nfprofile models.NFProfile) {
+	if lmfInfo, ok := nfprofile.GetLmfInfoOk(); ok {
+		nf.SetLmfInfo(*lmfInfo)
+	}
+}
+
+// copyDefaultNotificationSubscriptions keeps the NF level default
+// notification subscriptions (TS 29.510 clause 6.1.6.2.2), e.g. the LMF
+// callbacks for N1 LPP and N2 NRPPa messages (TS 29.518 clause 5.2.2.3.5.3).
+func copyDefaultNotificationSubscriptions(nf *models.NFProfile, nfprofile models.NFProfile) {
+	if subscriptions, ok := nfprofile.GetDefaultNotificationSubscriptionsOk(); ok {
+		a := make([]models.DefaultNotificationSubscription, len(subscriptions))
+		copy(a, subscriptions)
+		nf.SetDefaultNotificationSubscriptions(a)
+	}
+}
+
 func copyNrfInfo(nf *models.NFProfile, nfprofile models.NFProfile) {
 	// nrfInfo
 	if nrfInfo, ok := nfprofile.GetNrfInfoOk(); ok {
@@ -769,14 +791,14 @@ func SetLocationHeader(nfprofile models.NFProfile) string {
 
 	ul, err := dbadapter.DBClient.RestfulAPIGetOne(collName, filter)
 	if err != nil {
-		logger.ManagementLog.Error(err)
+		logger.ManagementLog.Errorw("Set location header failed", "error", err)
 		return locationHeader[0]
 	}
 
 	var originalUL UriList
 	err = mapstructure.Decode(ul, &originalUL)
 	if err != nil {
-		logger.ManagementLog.Error(err)
+		logger.ManagementLog.Errorw("Set location header failed", "error", err)
 		return locationHeader[0]
 	}
 
@@ -786,22 +808,22 @@ func SetLocationHeader(nfprofile models.NFProfile) string {
 
 	tmp, err := json.Marshal(modifyUL)
 	if err != nil {
-		logger.ManagementLog.Error(err)
+		logger.ManagementLog.Errorw("Set location header failed", "error", err)
 	}
 	putData := bson.M{}
 	err = json.Unmarshal(tmp, &putData)
 	if err != nil {
-		logger.ManagementLog.Error(err)
+		logger.ManagementLog.Errorw("Set location header failed", "error", err)
 	}
 
 	ok, err := dbadapter.DBClient.RestfulAPIPutOne(collName, filter, putData)
 	if err != nil {
-		logger.ManagementLog.Error(err)
+		logger.ManagementLog.Errorw("Set location header failed", "error", err)
 	}
 	if ok {
-		logger.ManagementLog.Info("urilist update")
+		logger.ManagementLog.Infow("NF URI list updated")
 	} else {
-		logger.ManagementLog.Info("urilist create")
+		logger.ManagementLog.Infow("NF URI list created")
 	}
 
 	return locationHeader[0]
@@ -810,7 +832,7 @@ func SetLocationHeader(nfprofile models.NFProfile) string {
 func setUriListByFilter(filter bson.M, uriList *[]string) {
 	filterNfTypeResultsRaw, err := dbadapter.DBClient.RestfulAPIGetMany("Subscriptions", filter)
 	if err != nil {
-		logger.ManagementLog.Error(err)
+		logger.ManagementLog.Errorw("Set URI list by filter failed", "error", err)
 	}
 	var filterNfTypeResults []models.SubscriptionData
 	stringToDateTimeHook := func(
@@ -831,12 +853,12 @@ func setUriListByFilter(filter bson.M, uriList *[]string) {
 
 	decoder, decoderErr := mapstructure.NewDecoder(&config)
 	if decoderErr != nil {
-		logger.ManagementLog.Errorf("converter setup failed: %v", decoderErr)
+		logger.ManagementLog.Errorw("Converter setup failed", "error", decoderErr)
 		return
 	}
 
 	if decodeErr := decoder.Decode(filterNfTypeResultsRaw); decodeErr != nil {
-		logger.ManagementLog.Error(decodeErr)
+		logger.ManagementLog.Errorw("Set URI list by filter failed", "error", decodeErr)
 	}
 
 	for _, subscr := range filterNfTypeResults {
@@ -962,12 +984,12 @@ func addGuamiListCond(nfProfile models.NFProfile, uriList *[]string) {
 			for _, guami := range guamiList {
 				tmp, err := json.Marshal(guami)
 				if err != nil {
-					logger.ManagementLog.Error(err)
+					logger.ManagementLog.Errorw("Add guami list cond failed", "error", err)
 				}
 				guamiMarshal := bson.M{}
 				err = json.Unmarshal(tmp, &guamiMarshal)
 				if err != nil {
-					logger.ManagementLog.Error(err)
+					logger.ManagementLog.Errorw("Add guami list cond failed", "error", err)
 				}
 
 				guamiListBsonArray = append(guamiListBsonArray, bson.M{fieldSubscrCond: bson.M{"$elemMatch": guamiMarshal}})
@@ -988,12 +1010,12 @@ func addNetworkSliceCond(nfProfile models.NFProfile, uriList *[]string) {
 		for _, snssai := range sNssais {
 			tmp, err := json.Marshal(snssai)
 			if err != nil {
-				logger.ManagementLog.Error(err)
+				logger.ManagementLog.Errorw("Add network slice cond failed", "error", err)
 			}
 			snssaiMarshal := bson.M{}
 			err = json.Unmarshal(tmp, &snssaiMarshal)
 			if err != nil {
-				logger.ManagementLog.Error(err)
+				logger.ManagementLog.Errorw("Add network slice cond failed", "error", err)
 			}
 
 			snssaisBsonArray = append(snssaisBsonArray, bson.M{fieldSubscrCond: bson.M{"$elemMatch": snssaiMarshal}})
