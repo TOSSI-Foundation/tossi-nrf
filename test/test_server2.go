@@ -8,9 +8,9 @@ package main
 import (
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/http2_util"
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/http2_util"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/nrf/logger"
 )
@@ -22,19 +22,19 @@ func main() {
 		var ND models.NotificationData
 
 		if err := c.ShouldBindJSON(&ND); err != nil {
-			logger.UtilLog.Panicln(err.Error())
+			logger.UtilLog.Panicw("Main failed", "error", err)
 		}
-		logger.UtilLog.Infoln(ND)
+		logger.UtilLog.Infow("Main", "nd", utilLogger.Text(ND))
 		c.JSON(http.StatusNoContent, gin.H{})
 	})
 
 	srv, err := http2_util.NewServer(":30678", "/opt/sslkey", router)
 	if err != nil {
-		logger.UtilLog.Panicln(err.Error())
+		logger.UtilLog.Panicw("Main failed", "error", err)
 	}
 
 	err2 := srv.ListenAndServeTLS("/var/run/certs/tls.crt", "/var/run/certs/tls.key")
 	if err2 != nil && err2 != http.ErrServerClosed {
-		logger.UtilLog.Panicln(err2.Error())
+		logger.UtilLog.Panicw("Main failed", "error", err2)
 	}
 }

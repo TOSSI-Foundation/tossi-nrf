@@ -7,6 +7,7 @@ package context
 import (
 	"encoding/hex"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math/big"
 	"net"
 	"strconv"
@@ -21,7 +22,7 @@ func Ipv6ToInt(ipv6 string) *big.Int {
 	ipv6 = ipv6 + "/32"
 	ip, _, err := net.ParseCIDR(ipv6)
 	if err != nil {
-		logger.UtilLog.Errorln("error", ip, err)
+		logger.UtilLog.Errorw("Error", "ip", tossilog.Text(ip), "error", err)
 	}
 	IPv6Int := big.NewInt(0)
 	IPv6Int.SetBytes(ip)
@@ -33,7 +34,7 @@ func Ipv4ToInt(ipv4 string) int64 {
 	ipv4 = ipv4 + "/24"
 	ip, _, err := net.ParseCIDR(ipv4)
 	if err != nil {
-		logger.UtilLog.Errorln("error", ip, err)
+		logger.UtilLog.Errorw("Error", "ip", tossilog.Text(ip), "error", err)
 	}
 	IPv4Int := big.NewInt(0)
 	IPv4Int.SetBytes(ip)

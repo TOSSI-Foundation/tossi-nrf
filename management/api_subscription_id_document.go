@@ -19,9 +19,9 @@ package management
 import (
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/nrf/logger"
 	"github.com/omec-project/nrf/producer"
@@ -31,7 +31,7 @@ import (
 // Delete /subscriptions/:subscriptionID
 // Deletes a subscription
 func HTTPRemoveSubscription(c *gin.Context) {
-	logger.ManagementLog.Infoln("Handle Delete /subscriptions/:subscriptionID")
+	logger.ManagementLog.Infow("Request received", "route", "DELETE /subscriptions/:subscriptionID")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Params["subscriptionID"] = c.Params.ByName("subscriptionID")
 
@@ -39,7 +39,7 @@ func HTTPRemoveSubscription(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(httpResponse.Body, contentTypeJSON)
 	if err != nil {
-		logger.ManagementLog.Warnln(err)
+		logger.ManagementLog.Warnw("Remove subscription failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		nrfUtil.WriteProblem(c, http.StatusInternalServerError, problemDetails)
 	} else {
@@ -50,7 +50,7 @@ func HTTPRemoveSubscription(c *gin.Context) {
 // Patch /subscriptions/:subscriptionID
 // Updates a subscription
 func HTTPUpdateSubscription(c *gin.Context) {
-	logger.ManagementLog.Infoln("Handle Patch /subscriptions/:subscriptionID")
+	logger.ManagementLog.Infow("Request received", "route", "PATCH /subscriptions/:subscriptionID")
 
 	if !requireContentType(c, contentTypeJSONPatch) {
 		return
@@ -59,7 +59,7 @@ func HTTPUpdateSubscription(c *gin.Context) {
 	requestBody, err := c.GetRawData()
 	if err != nil {
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
-		logger.ManagementLog.Errorf("Get Request Body error: %+v", err)
+		logger.ManagementLog.Errorw("Get Request Body failed", "error", err)
 		nrfUtil.WriteProblem(c, http.StatusInternalServerError, problemDetails)
 		return
 	}
@@ -71,7 +71,7 @@ func HTTPUpdateSubscription(c *gin.Context) {
 	httpResponse := producer.HandleUpdateSubscriptionRequest(req)
 	responseBody, err := openapi.SetBody(httpResponse.Body, contentTypeJSON)
 	if err != nil {
-		logger.ManagementLog.Warnln(err)
+		logger.ManagementLog.Warnw("Update subscription failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		nrfUtil.WriteProblem(c, http.StatusInternalServerError, problemDetails)
 	} else {

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
 	"github.com/omec-project/nrf/factory"
 	"github.com/omec-project/nrf/logger"
@@ -19,7 +19,7 @@ var NrfNfProfile models.NFProfile
 
 func InitNrfContext() {
 	config := factory.NrfConfig
-	logger.InitLog.Infof("nrfconfig Info: Version[%s] Description[%s]", config.Info.Version, config.Info.Description)
+	logger.InitLog.Infow("Configuration loaded", "version", config.Info.Version, "description", config.Info.Description)
 	configuration := config.Configuration
 
 	NrfNfProfile.SetNfInstanceId(uuid.New().String())
