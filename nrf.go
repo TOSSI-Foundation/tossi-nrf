@@ -16,9 +16,9 @@ import (
 	"os"
 
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	"github.com/omec-project/nrf/dbadapter"
-	"github.com/omec-project/nrf/logger"
-	nrf_service "github.com/omec-project/nrf/service"
+	"github.com/TOSSI-Foundation/tossi-nrf/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
+	nrf_service "github.com/TOSSI-Foundation/tossi-nrf/service"
 	"github.com/urfave/cli/v3"
 )
 
