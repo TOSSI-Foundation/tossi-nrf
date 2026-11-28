@@ -15,7 +15,7 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/omec-project/nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
 	"go.yaml.in/yaml/v4"
 )
 

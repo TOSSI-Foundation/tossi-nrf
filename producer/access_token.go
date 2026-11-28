@@ -15,9 +15,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	jwt "github.com/golang-jwt/jwt/v5"
-	"github.com/omec-project/nrf/dbadapter"
-	"github.com/omec-project/nrf/logger"
-	"github.com/omec-project/nrf/util"
+	"github.com/TOSSI-Foundation/tossi-nrf/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
