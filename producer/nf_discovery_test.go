@@ -17,7 +17,7 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/nrf/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nrf/dbadapter"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

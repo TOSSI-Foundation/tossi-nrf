@@ -20,10 +20,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/google/uuid"
-	"github.com/omec-project/nrf/dbadapter"
-	"github.com/omec-project/nrf/factory"
-	"github.com/omec-project/nrf/logger"
-	"github.com/omec-project/nrf/polling"
+	"github.com/TOSSI-Foundation/tossi-nrf/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nrf/factory"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/polling"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

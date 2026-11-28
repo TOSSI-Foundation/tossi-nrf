@@ -25,9 +25,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/nrf/logger"
-	"github.com/omec-project/nrf/producer"
-	nrfUtil "github.com/omec-project/nrf/util"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/producer"
+	nrfUtil "github.com/TOSSI-Foundation/tossi-nrf/util"
 )
 
 // Delete /nf-instances/:nfInstanceID

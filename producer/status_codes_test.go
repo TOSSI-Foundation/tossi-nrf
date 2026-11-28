@@ -20,9 +20,9 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/nrf/dbadapter"
-	"github.com/omec-project/nrf/factory"
-	"github.com/omec-project/nrf/producer"
+	"github.com/TOSSI-Foundation/tossi-nrf/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nrf/factory"
+	"github.com/TOSSI-Foundation/tossi-nrf/producer"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

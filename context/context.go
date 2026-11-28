@@ -11,8 +11,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
-	"github.com/omec-project/nrf/factory"
-	"github.com/omec-project/nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/factory"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
 )
 
 var NrfNfProfile models.NFProfile

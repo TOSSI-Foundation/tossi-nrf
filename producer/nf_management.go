@@ -22,12 +22,12 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	jsonpatch "github.com/evanphx/json-patch/v5"
 	"github.com/go-viper/mapstructure/v2"
-	nrfContext "github.com/omec-project/nrf/context"
-	"github.com/omec-project/nrf/dbadapter"
-	"github.com/omec-project/nrf/factory"
-	"github.com/omec-project/nrf/logger"
-	stats "github.com/omec-project/nrf/metrics"
-	"github.com/omec-project/nrf/util"
+	nrfContext "github.com/TOSSI-Foundation/tossi-nrf/context"
+	"github.com/TOSSI-Foundation/tossi-nrf/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nrf/factory"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
+	stats "github.com/TOSSI-Foundation/tossi-nrf/metrics"
+	"github.com/TOSSI-Foundation/tossi-nrf/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
