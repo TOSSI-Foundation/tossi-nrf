@@ -12,7 +12,7 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/http2_util"
 	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
 )
 
 func main() {

@@ -14,7 +14,7 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 	"github.com/google/uuid"
-	"github.com/omec-project/nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

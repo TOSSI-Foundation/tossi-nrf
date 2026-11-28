@@ -17,9 +17,9 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_AccessToken"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/nrf/accesstoken"
-	"github.com/omec-project/nrf/factory"
-	"github.com/omec-project/nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/accesstoken"
+	"github.com/TOSSI-Foundation/tossi-nrf/factory"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
 )
 
 func TestAccessTokenRequest(t *testing.T) {

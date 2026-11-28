@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/omec-project/nrf/accesstoken"
+	"github.com/TOSSI-Foundation/tossi-nrf/accesstoken"
 )
 
 // A request body the NRF cannot bind is answered with a ProblemDetails served

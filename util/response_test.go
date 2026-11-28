@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/nrf/util"
+	"github.com/TOSSI-Foundation/tossi-nrf/util"
 )
 
 type quietLogger struct{}

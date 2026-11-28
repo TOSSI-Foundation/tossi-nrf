@@ -1,4 +1,4 @@
-module github.com/omec-project/nrf
+module github.com/TOSSI-Foundation/tossi-nrf
 
 go 1.26.0
 

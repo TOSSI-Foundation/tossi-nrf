@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/omec-project/nrf/logger"
+	"github.com/TOSSI-Foundation/tossi-nrf/logger"
 )
 
 // Ipv6ToInt - Convert Ipv6 string to *bigInt
